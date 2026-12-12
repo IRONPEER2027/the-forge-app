@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.onrender.the_forge_app.twa",
+    "sha256_cert_fingerprints": ["09:2E:99:19:5D:93:D2:24:60:DB:B0:24:0B:47:89:D7:62:13:6C:6F:DE:A7:8F:1C:82:66:A0:5E:2A:9F:A4:BD"]
+  }
+}]
