@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "IRONPEER",
+  "short_name": "IRONPEER",
+  "description": "Targeted home fitness workouts with 3D neon muscle anatomy, hands-free voice coaching, and plate tracking.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050811",
+  "theme_color": "#00d2ff",
+  "icons": [
+    {
+      "src": "Screenshot_20261211_231259_Gallery.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(clients.claim());
+});
+
+self.addEventListener('fetch', (e) => {
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+});
