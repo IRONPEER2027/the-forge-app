@@ -196,8 +196,8 @@ function startSession() {
   totalLoggedKg = 0;
   caloriesBurned = 0;
   completedCount = 0;
-  renderStep();
   goScreen(4);
+  renderStep();
 }
 
 function getMotionMode(name) {
