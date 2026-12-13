@@ -1,0 +1,846 @@
+const PASS_DAYS = 30;
+const DAY_MS = 86400000;
+let selectedCat = CATEGORIES.at(0);
+let playlist = new Array();
+let currentIdx = 0;
+let plateTotalKg = 10;
+let totalLoggedKg = 0;
+let caloriesBurned = 0;
+let completedCount = 0;
+let isSlowMo = false;
+let voiceGender = 'female';
+let isVoiceMuted = localStorage.getItem('ironpeer_muted') === 'true';
+let timerInterval = null;
+let repInterval = null;
+let animFrameId = null;
+let isPausedRest = false;
+let secondsLeft = 30;
+
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
+
+function checkPassStatus() {
+  const unlockedAt = Number(localStorage.getItem('ironpeer_unlocked_at') || 0);
+  if (!unlockedAt) return;
+  const elapsed = Date.now() - unlockedAt;
+  const remainingMs = (PASS_DAYS * DAY_MS) - elapsed;
+  if (remainingMs <= 0) {
+    isUnlocked = false;
+    localStorage.removeItem('ironpeer_unlocked');
+    localStorage.removeItem('ironpeer_unlocked_at');
+    const badge = document.getElementById('header-badge');
+    if (badge) badge.textContent = 'PASS EXPIRED — RENEW';
+  } else if (remainingMs <= DAY_MS) {
+    const shell = document.getElementById('root');
+    if (shell && !document.getElementById('renew-alert')) {
+      const bar = document.createElement('div');
+      bar.id = 'renew-alert';
+      bar.className = 'renew-banner';
+      bar.innerHTML = '<span>⏳ Pass expires in &lt;24h! Renew to keep progress.</span><button class="mini-btn" style="border-color:var(--accent);color:var(--accent);" onclick="goScreen(\'pay\')">Renew £2.99</button>';
+      shell.insertBefore(bar, shell.children[1]);
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  const shield = document.getElementById('privacy-shield');
+  if (shield) shield.classList.toggle('active', document.hidden);
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'PrintScreen') {
+    const shield = document.getElementById('privacy-shield');
+    if (shield) { shield.classList.add('active'); setTimeout(() => shield.classList.remove('active'), 2500); }
+  }
+});
+
+function syncVoiceButtons() {
+  const fBtn = document.getElementById('v-female');
+  const mBtn = document.getElementById('v-male');
+  const muteBtn = document.getElementById('v-mute');
+  if (fBtn) fBtn.classList.toggle('active', !isVoiceMuted && voiceGender === 'female');
+  if (mBtn) mBtn.classList.toggle('active', !isVoiceMuted && voiceGender === 'male');
+  if (muteBtn) {
+    muteBtn.classList.toggle('active', isVoiceMuted);
+    muteBtn.textContent = isVoiceMuted ? '🔇 Muted' : '🔊 Voice';
+  }
+  const hudMute = document.getElementById('hud-mute-btn');
+  if (hudMute) hudMute.textContent = isVoiceMuted ? '🔇' : '🔊';
+}
+
+function init() {
+  checkPassStatus();
+  const list = document.getElementById('category-list');
+  if (!list || typeof CATEGORIES === 'undefined') return;
+  list.innerHTML = '';
+  CATEGORIES.forEach(cat => {
+    const div = document.createElement('div');
+    div.className = 'cat-box';
+    div.innerHTML = '<div><div class="cat-title">' + cat.title + '</div><div class="cat-desc">' + cat.desc + '</div></div><span style="color:var(--accent);font-weight:900;">→</span>';
+    div.onclick = () => {
+      checkPassStatus();
+      selectedCat = cat;
+      isUnlocked ? goScreen(3) : goScreen('pay');
+    };
+    list.appendChild(div);
+  });
+  syncVoiceButtons();
+  updateProfile();
+}
+
+function setVoiceGender(gender) {
+  isVoiceMuted = false;
+  localStorage.setItem('ironpeer_muted', 'false');
+  voiceGender = gender;
+  syncVoiceButtons();
+  speakText(gender === 'female' ? 'Female coach ready.' : 'Male coach ready.');
+}
+
+function toggleVoiceMute() {
+  isVoiceMuted = !isVoiceMuted;
+  localStorage.setItem('ironpeer_muted', String(isVoiceMuted));
+  if (isVoiceMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  syncVoiceButtons();
+}
+
+function speakText(text) {
+  if (isVoiceMuted || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const cleanSpeech = text.replace(/kettlebells?/gi, 'kettle bell');
+  const utter = new SpeechSynthesisUtterance(cleanSpeech);
+  const voices = window.speechSynthesis.getVoices();
+  const enVoices = voices.filter(v => /en/i.test(v.lang));
+  const pool = enVoices.length ? enVoices : voices;
+  const maleVoice = pool.find(v => /gbb|rjs|tpd|iom|male|man|daniel|david|arthur|oliver|george|james|ryan|guy/i.test(v.name));
+  const femaleVoice = pool.find(v => /gba|sfg|tpf|iol|female|woman|samantha|victoria|zira|fiona|serena|sonia|libby|aria/i.test(v.name));
+  if (voiceGender === 'male') {
+    if (maleVoice) utter.voice = maleVoice;
+    else if (pool.length > 2) utter.voice = pool[2];
+    else if (pool.length > 1) utter.voice = pool[1];
+    utter.pitch = 0.55;
+    utter.rate = 0.94;
+  } else {
+    if (femaleVoice) utter.voice = femaleVoice;
+    else if (pool.length > 0) utter.voice = pool[0];
+    utter.pitch = 1.22;
+    utter.rate = 1.02;
+  }
+  window.speechSynthesis.speak(utter);
+}
+async function verifyCode() {
+  const entered = document.getElementById('unlock-input').value.trim();
+  const errEl = document.getElementById('code-error');
+  if (!entered) { errEl.style.display = 'block'; return; }
+
+  if (entered.toUpperCase() === OWNER_PIN || entered.toUpperCase() === 'FORGE299') {
+    isUnlocked = true;
+    localStorage.setItem('ironpeer_unlocked', 'true');
+    localStorage.setItem('ironpeer_unlocked_at', String(Date.now()));
+    document.getElementById('header-badge').textContent = '30-DAY PASS ✓';
+    const oldBar = document.getElementById('renew-alert');
+    if (oldBar) oldBar.remove();
+    errEl.style.display = 'none';
+    goScreen(3);
+    return;
+  }
+
+  try {
+    const res = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'product_id=' + encodeURIComponent(GUMROAD_PRODUCT_ID) + '&license_key=' + encodeURIComponent(entered)
+    });
+    const data = await res.json();
+    if (data.success && data.uses <= 1) {
+      isUnlocked = true;
+      localStorage.setItem('ironpeer_unlocked', 'true');
+      localStorage.setItem('ironpeer_unlocked_at', String(Date.now()));
+      document.getElementById('header-badge').textContent = '30-DAY PASS ✓';
+      const oldBar = document.getElementById('renew-alert');
+      if (oldBar) oldBar.remove();
+      errEl.style.display = 'none';
+      goScreen(3);
+    } else {
+      errEl.textContent = data.uses > 1 ? 'Key already used on another device.' : 'Invalid license key.';
+      errEl.style.display = 'block';
+    }
+  } catch (e) {
+    errEl.textContent = 'Connection error. Check internet and try again.';
+    errEl.style.display = 'block';
+  }
+}
+
+function setTheme(color, glow) {
+  document.documentElement.style.setProperty('--accent', color);
+  document.documentElement.style.setProperty('--accent-glow', glow);
+  if (document.getElementById('screen-4').classList.contains('active')) renderStep();
+}
+
+function updateProfile() {
+  const age = +document.getElementById('age-input').value;
+  const weight = +document.getElementById('weight-input').value;
+  const height = +document.getElementById('height-input').value;
+  document.getElementById('age-val').textContent = age + ' yrs';
+  document.getElementById('weight-val').textContent = weight + ' kg';
+  document.getElementById('height-val').textContent = height + ' cm';
+  document.getElementById('summary-cals').textContent = Math.max(1500, Math.round(weight * 28)).toLocaleString() + ' kcal';
+  document.getElementById('summary-protein').textContent = Math.max(90, Math.round(weight * 1.8)) + ' g';
+}
+
+function goScreen(id) {
+  clearInterval(timerInterval);
+  clearInterval(repInterval);
+  cancelAnimationFrame(animFrameId);
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+
+function toggleSpeed() {
+  isSlowMo = !isSlowMo;
+  renderStep();
+}
+const GYM_WEIGHT_REPLACEMENTS = new Array(
+  { name: 'Incline Barbell Bench Press', muscles: new Array('m-chest', 'm-shoulders'), cue: 'Lie on an incline bench, lower the barbell smoothly to your upper chest, and press up strongly.' },
+  { name: 'Barbell Bent-Over Row', muscles: new Array('m-sides', 'm-traps', 'm-arms'), cue: 'Hinge forward with a flat back and pull the barbell straight into your lower ribs, squeezing your back.' },
+  { name: 'Seated Overhead Barbell Press', muscles: new Array('m-shoulders', 'm-traps', 'm-arms'), cue: 'Sit upright with core braced and press the barbell from upper chest directly overhead.' },
+  { name: 'Barbell Front Raise', muscles: new Array('m-shoulders'), cue: 'Stand tall holding the barbell with an overhand grip and raise it to shoulder height with control.' },
+  { name: 'Barbell Skullcrushers', muscles: new Array('m-arms'), cue: 'Lie flat on the bench, keep upper arms vertical, lower the bar toward your forehead, and extend elbows.' },
+  { name: 'Barbell Upright Row', muscles: new Array('m-traps', 'm-shoulders'), cue: 'Pull the barbell straight up along your torso leading with your elbows until level with your chest.' },
+  { name: 'Barbell Romanian Deadlift', muscles: new Array('m-quads', 'm-sides'), cue: 'Keep knees slightly bent, hinge at the hips lowering the bar down your shins, and drive hips forward.' },
+  { name: 'Barbell Standing Calf Raise', muscles: new Array('m-calves'), cue: 'Hold the barbell across your upper back or thighs and press onto the balls of your feet for a strong squeeze.' }
+);
+
+function buildSmartCue(name, rawCue) {
+  const n = name.toLowerCase();
+  if (rawCue && !/control the barbell/i.test(rawCue)) {
+    return rawCue.replace(/stop immediately if form breaks\.?/gi, '').trim();
+  }
+  if (n.includes('bench press') || n.includes('chest press') || n.includes('floor press')) return 'Lie flat on the bench, grip slightly wider than shoulders, lower the bar to mid-chest, and press up strongly.';
+  if (n.includes('pull-apart') || n.includes('face pull')) return 'Hold the band handles at shoulder height and pull wide apart, squeezing your upper back and rear delts.';
+  if (n.includes('lateral') || n.includes('side raise')) return 'Keep a slight bend in your elbows and raise your arms out to the sides until level with your shoulders.';
+  if (n.includes('front raise')) return 'Keep your core tight and raise straight forward to shoulder height with steady control.';
+  if (n.includes('curl')) return 'Pin your elbows tightly to your sides and curl up smoothly, squeezing your biceps at the top.';
+  if (n.includes('row') || n.includes('pulldown')) return 'Keep your chest proud, pull your elbows back toward your ribs, and squeeze your shoulder blades together.';
+  if (n.includes('squat')) return 'Keep your chest up, push your hips back, bend your knees until thighs are parallel, and drive back up.';
+  if (n.includes('deadlift') || n.includes('good morning')) return 'Keep your spine flat, hinge at the hips with soft knees, lower with control, and drive your hips forward.';
+  if (n.includes('push-up') || n.includes('plank')) return 'Keep your body in a rigid straight line from head to heels, brace your core, and control every inch.';
+  if (n.includes('tricep') || n.includes('pushdown') || n.includes('skullcrusher')) return 'Keep your upper arms locked in place and extend your elbows fully to contract the triceps.';
+  return 'Perform 12 smooth, controlled reps focusing on full range of motion and steady breathing.';
+}
+
+function startSession() {
+  const rawSet = EXERCISES_DB[selectedCat.id] || EXERCISES_DB.bodyweight;
+  const isBandCategory = selectedCat.id === 'bands' || selectedCat.equip === 'Bands' || (selectedCat.title || '').toLowerCase().includes('band');
+  let swapIdx = 0;
+  const chosenSet = isBandCategory ? rawSet : rawSet.map(m => {
+    if (/band/i.test(m.name)) {
+      const sub = GYM_WEIGHT_REPLACEMENTS[swapIdx % GYM_WEIGHT_REPLACEMENTS.length];
+      swapIdx++;
+      return sub;
+    }
+    return m;
+  });
+
+  const isWarmupOnly = Boolean(selectedCat.isWarmupCat);
+  const skipWarmup = Boolean(selectedCat.noAutoWarmup) || isWarmupOnly;
+  const mainItems = chosenSet.map((m, i) => ({
+    ...m,
+    cue: buildSmartCue(m.name, m.cue),
+    phase: (isWarmupOnly ? 'Warm-Up ' : 'Exercise ') + (i + 1) + ' / ' + chosenSet.length,
+    isMain: !isWarmupOnly,
+    kcal: isWarmupOnly ? 4 : Math.round((+document.getElementById('weight-input').value || 75) * 0.11)
+  }));
+
+  playlist = skipWarmup ? mainItems : new Array(
+    ...WARMUPS.map((w, i) => ({ ...w, cue: buildSmartCue(w.name, w.cue), phase: 'Warm-Up ' + (i + 1) + ' / 5', isMain: false, kcal: 4 })),
+    ...mainItems,
+    ...COOLDOWNS.map((c, i) => ({ ...c, cue: buildSmartCue(c.name, c.cue), phase: 'Cooldown ' + (i + 1) + ' / 5', isMain: false, kcal: 3 }))
+  );
+  currentIdx = 0;
+  totalLoggedKg = 0;
+  caloriesBurned = 0;
+  completedCount = 0;
+  goScreen(4);
+  renderStep();
+}
+
+function getMotionMode(name) {
+  const n = name.toLowerCase();
+  if (n.includes('bench press') || n.includes('chest press') || n.includes('floor press') || n.includes('skullcrusher')) return 'bench';
+  if (n.includes('pull-apart') || n.includes('face pull') || n.includes('chest fly') || n.includes('reverse fly')) return 'pullapart';
+  if (n.includes('lateral') || n.includes('side raise')) return 'latraise';
+  if (n.includes('front raise')) return 'frontraise';
+  if (n.includes('hip roll') || n.includes('halo') || n.includes('twist') || n.includes('side bend')) return 'hipcircle';
+  if (n.includes('arm circle') || n.includes('roll')) return 'armcircle';
+  if (n.includes('march') || n.includes('knee') || n.includes('kick') || n.includes('calf') || n.includes('lunge') || n.includes('walk')) return 'march';
+  if (n.includes('swing') || n.includes('good morning') || n.includes('deadlift') || n.includes('rdl')) return 'deadlift';
+  if (n.includes('row') || n.includes('pull') || n.includes('shrug')) return 'row';
+  if (n.includes('push-up') || n.includes('plank') || n.includes('burpee') || n.includes('inchworm')) return 'plank';
+  if (n.includes('squat') || n.includes('extension')) return 'squat';
+  if (n.includes('curl')) return 'curl';
+  return 'press';
+}
+function buildAnatomicalCanvas(wrap, mode, activeMuscles, eq, exName, isMainStep) {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#00d2ff';
+  const canvas = document.createElement('canvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = 280, H = 300;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  wrap.innerHTML = '';
+  wrap.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const isOn = (id) => activeMuscles.includes(id);
+  const lowerName = (exName || '').toLowerCase();
+  const catTitle = (selectedCat.title || '').toLowerCase();
+  const isSeated = eq === 'Chair' || lowerName.includes('seated');
+  const isBandEx = isMainStep && (selectedCat.id === 'bands' || eq === 'Bands' || catTitle.includes('band') || lowerName.includes('band'));
+  const isBarbellEx = isMainStep && !isBandEx && (eq === 'Barbell' || catTitle.includes('barbell') || catTitle.includes('gym') || lowerName.includes('barbell') || lowerName.includes('bench press') || lowerName.includes('deadlift'));
+  const isKBEx = isMainStep && !isBandEx && !isBarbellEx && (eq === 'Kettlebell' || catTitle.includes('kettlebell') || lowerName.includes('kettlebell'));
+  const isDBEx = isMainStep && !isBandEx && !isBarbellEx && !isKBEx && (eq === 'Dumbbell' || catTitle.includes('dumbbell') || lowerName.includes('dumbbell'));
+
+  function fillMuscle(drawFn, active, pulse) {
+    ctx.save();
+    drawFn();
+    if (active) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 18 + pulse * 12;
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      const hi = ctx.createRadialGradient(0, -25, 4, 0, -25, 80);
+      hi.addColorStop(0, 'rgba(255, 255, 255, ' + (0.55 + pulse * 0.2) + ')');
+      hi.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+      ctx.fillStyle = hi;
+      ctx.fill();
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else {
+      const g = ctx.createLinearGradient(-46, 0, 46, 0);
+      g.addColorStop(0, '#2a303b');
+      g.addColorStop(0.5, '#4b5362');
+      g.addColorStop(1, '#2a303b');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = '#07090e';
+      ctx.lineWidth = 1.65;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function inkLines(lines, active) {
+    ctx.save();
+    ctx.strokeStyle = active ? 'rgba(6, 24, 48, 0.72)' : 'rgba(7, 9, 14, 0.78)';
+    ctx.lineWidth = 1.1;
+    ctx.lineCap = 'round';
+    lines.forEach(([x1, y1, cx, cy, x2, y2]) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(cx, cy, x2, y2);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  const startTime = performance.now();
+  function renderFrame(now) {
+    animFrameId = requestAnimationFrame(renderFrame);
+    const speed = isSlowMo ? 0.0022 : 0.0044;
+    const t = isPausedRest ? 0 : (now - startTime) * speed;
+    const w = (Math.sin(t) + 1) * 0.5;
+    const handPts = new Array();
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, 146);
+
+    let hipY = 0, hipX = 0, torsoTilt = 0, bodyRot = 0;
+    let shL = 0.18, shR = -0.18, elL = 0.15, elR = -0.15;
+    let hipAngL = 0.04, hipAngR = -0.04, kneeL = -0.04, kneeR = 0.04;
+
+    if (isSeated && mode !== 'bench' && mode !== 'plank') {
+      ctx.fillStyle = '#141923';
+      ctx.strokeStyle = '#2d3545';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-48, 28, 96, 8);
+      ctx.strokeRect(-48, 28, 96, 8);
+      ctx.fillRect(-40, 36, 7, 88);
+      ctx.fillRect(33, 36, 7, 88);
+      hipY = 14;
+      hipAngL = -0.82; hipAngR = 0.82;
+      kneeL = 0.82; kneeR = -0.82;
+    }
+
+    if (mode === 'bench') {
+      ctx.fillStyle = '#141923';
+      ctx.strokeStyle = '#2d3545';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-108, 30, 158, 9);
+      ctx.strokeRect(-108, 30, 158, 9);
+      ctx.fillRect(-90, 39, 10, 52);
+      ctx.fillRect(28, 39, 10, 52);
+      bodyRot = -Math.PI / 2;
+      hipY = 16;
+      hipAngL = -1.35; hipAngR = -1.35;
+      kneeL = 1.45; kneeR = 1.45;
+      shL = 0.65 + w * 0.85; shR = 0.65 + w * 0.85;
+      elL = 1.55 - w * 1.45; elR = 1.55 - w * 1.45;
+    } else if (mode === 'curl') {
+      shL = 0.12; shR = -0.12;
+      elL = 0.15 + w * 2.15; elR = -0.15 - w * 2.15;
+    } else if (mode === 'latraise') {
+      shL = 0.14 + w * 1.42; shR = -0.14 - w * 1.42;
+      elL = 0.12; elR = -0.12;
+    } else if (mode === 'frontraise') {
+      shL = 0.15 + w * 1.35; shR = -0.15 - w * 1.35;
+      elL = 0.25 + w * 0.45; elR = -0.25 - w * 0.45;
+    } else if (mode === 'pullapart') {
+      shL = 0.65 + w * 0.88; shR = -0.65 - w * 0.88;
+      elL = 0.45 - w * 0.35; elR = -0.45 + w * 0.35;
+    } else if (mode === 'press') {
+      shL = 0.68 + w * 1.85; shR = -0.68 - w * 1.85;
+      elL = 1.65 - w * 1.45; elR = -1.65 + w * 1.45;
+    } else if (mode === 'squat') {
+      hipY = (isSeated ? 14 : 0) + w * 28;
+      hipAngL = 0.12 + w * 0.72; hipAngR = -0.12 - w * 0.72;
+      kneeL = -0.12 - w * 0.72; kneeR = 0.12 + w * 0.72;
+      shL = 0.35 + w * 0.65; shR = -0.35 - w * 0.65;
+    } else if (mode === 'row') {
+      hipY = (isSeated ? 14 : 4) - w * 3;
+      shL = 0.25 + w * 0.42; shR = -0.25 - w * 0.42;
+      elL = 0.25 + w * 1.35; elR = -0.25 - w * 1.35;
+    } else if (mode === 'plank') {
+      bodyRot = 1.18; hipY = 12 + w * 16;
+      shL = 1.25 - w * 0.35; shR = -1.25 + w * 0.35;
+      elL = 0.2 + w * 1.25; elR = -0.2 - w * 1.25;
+    } else if (mode === 'hipcircle') {
+      hipX = Math.sin(t) * 9;
+      torsoTilt = -Math.sin(t) * 0.14;
+      shL = 0.48; shR = -0.48; elL = 0.75; elR = -0.75;
+    } else if (mode === 'armcircle') {
+      shL = t; shR = -t;
+    } else if (mode === 'march') {
+      const mL = Math.max(0, Math.sin(t)), mR = Math.max(0, -Math.sin(t));
+      hipAngL = (isSeated ? -0.82 : 0.06) + mL * 0.55; kneeL = (isSeated ? 0.82 : -0.06) - mL * 0.65;
+      hipAngR = (isSeated ? 0.82 : -0.06) - mR * 0.55; kneeR = (isSeated ? -0.82 : 0.06) + mR * 0.65;
+    } else if (mode === 'deadlift') {
+      hipY = (1 - w) * 18;
+      torsoTilt = (1 - w) * 0.35;
+      shL = 0.18; shR = -0.18;
+    }
+
+    ctx.rotate(bodyRot);
+
+    function drawLeg(s, hipA, kneeA) {
+      ctx.save();
+      ctx.translate(s * 17, 14 + hipY);
+      ctx.rotate(hipA);
+
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(-s * 14, -4);
+        ctx.bezierCurveTo(-s * 19, 20, -s * 16, 46, -s * 10, 62);
+        ctx.quadraticCurveTo(0, 65, s * 10, 62);
+        ctx.bezierCurveTo(s * 15, 44, s * 16, 18, s * 12, -4);
+        ctx.closePath();
+      }, isOn('m-quads'), w);
+      inkLines(new Array(
+        new Array(-s * 9, 4, -s * 12, 30, -s * 7, 58),
+        new Array(-s * 3, 4, -s * 4, 30, -s * 2, 58),
+        new Array(s * 3, 6, s * 5, 32, s * 2, 58),
+        new Array(s * 8, 8, s * 10, 34, s * 6, 58),
+        new Array(-s * 12, 34, -s * 6, 46, -s * 2, 60),
+        new Array(s * 9, 34, s * 5, 48, s * 2, 60)
+      ), isOn('m-quads'));
+
+      ctx.translate(0, 61);
+      ctx.rotate(kneeA);
+
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(-s * 7, -3);
+        ctx.quadraticCurveTo(0, -6, s * 7, -3);
+        ctx.lineTo(s * 6, 7);
+        ctx.quadraticCurveTo(0, 9, -s * 6, 7);
+        ctx.closePath();
+      }, isOn('m-quads'), w);
+
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(-s * 8, 6);
+        ctx.bezierCurveTo(-s * 15, 22, -s * 12, 42, -s * 6, 62);
+        ctx.lineTo(s * 6, 62);
+        ctx.bezierCurveTo(s * 12, 42, s * 14, 22, s * 8, 6);
+        ctx.closePath();
+      }, isOn('m-calves'), w);
+      inkLines(new Array(
+        new Array(0, 8, 0, 32, 0, 56),
+        new Array(-s * 7, 14, -s * 10, 28, -s * 5, 44),
+        new Array(s * 6, 14, s * 9, 28, s * 4, 44)
+      ), isOn('m-calves'));
+
+      ctx.fillStyle = '#181e29';
+      ctx.strokeStyle = '#07090e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-s * 6, 61);
+      ctx.lineTo(s * 6, 61);
+      ctx.lineTo(s * 13, 69);
+      ctx.quadraticCurveTo(s * 14, 74, s * 9, 74);
+      ctx.lineTo(-s * 7, 74);
+      ctx.quadraticCurveTo(-s * 9, 71, -s * 6, 61);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-s * 7, 72);
+      ctx.lineTo(s * 11, 72);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    drawLeg(-1, hipAngL, kneeL);
+    drawLeg(1, hipAngR, kneeR);
+    ctx.save();
+    ctx.translate(hipX, hipY);
+    ctx.fillStyle = '#090c12';
+    ctx.strokeStyle = '#07090e';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-31, -6); ctx.lineTo(31, -6); ctx.lineTo(33, 22); ctx.lineTo(3, 22); ctx.lineTo(0, 14); ctx.lineTo(-3, 22); ctx.lineTo(-33, 22);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.rotate(torsoTilt);
+
+    fillMuscle(() => {
+      ctx.beginPath();
+      ctx.moveTo(-12, -134); ctx.bezierCurveTo(-13, -148, 13, -148, 12, -134);
+      ctx.lineTo(10, -116); ctx.lineTo(16, -96); ctx.lineTo(-16, -96); ctx.lineTo(-10, -116);
+      ctx.closePath();
+    }, false, 0);
+    inkLines(new Array(
+      new Array(-9, -116, -4, -104, 0, -96),
+      new Array(9, -116, 4, -104, 0, -96),
+      new Array(-4, -114, -2, -105, -1, -97),
+      new Array(4, -114, 2, -105, 1, -97)
+    ), false);
+
+    new Array(-1, 1).forEach(s => {
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(s * 10, -114);
+        ctx.quadraticCurveTo(s * 27, -107, s * 41, -95);
+        ctx.lineTo(s * 26, -88);
+        ctx.lineTo(0, -96);
+        ctx.closePath();
+      }, isOn('m-traps'), w);
+      inkLines(new Array(
+        new Array(s * 12, -110, s * 22, -103, s * 32, -96),
+        new Array(s * 16, -105, s * 26, -99, s * 36, -93)
+      ), isOn('m-traps'));
+
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(s * 34, -64);
+        ctx.lineTo(s * 16, -52);
+        ctx.lineTo(s * 16, -6);
+        ctx.lineTo(s * 28, -8);
+        ctx.quadraticCurveTo(s * 36, -34, s * 34, -64);
+        ctx.closePath();
+      }, isOn('m-sides'), w);
+      inkLines(new Array(
+        new Array(s * 33, -58, s * 24, -52, s * 17, -48),
+        new Array(s * 32, -50, s * 24, -44, s * 17, -40),
+        new Array(s * 31, -42, s * 24, -36, s * 17, -32),
+        new Array(s * 30, -34, s * 24, -28, s * 17, -24),
+        new Array(s * 29, -26, s * 23, -20, s * 17, -16)
+      ), isOn('m-sides'));
+
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(s * 2, -94);
+        ctx.quadraticCurveTo(s * 23, -95, s * 38, -89);
+        ctx.bezierCurveTo(s * 41, -73, s * 37, -59, s * 24, -56);
+        ctx.quadraticCurveTo(s * 10, -55, s * 2, -62);
+        ctx.closePath();
+      }, isOn('m-chest'), w);
+      inkLines(new Array(
+        new Array(s * 4, -88, s * 20, -86, s * 35, -88),
+        new Array(s * 4, -82, s * 20, -80, s * 36, -82),
+        new Array(s * 4, -76, s * 20, -73, s * 35, -76),
+        new Array(s * 4, -70, s * 19, -67, s * 33, -70),
+        new Array(s * 4, -64, s * 18, -61, s * 29, -64)
+      ), isOn('m-chest'));
+    });
+
+    new Array(-1, 1).forEach(s => {
+      new Array(new Array(-55, -42), new Array(-40, -26), new Array(-24, -6)).forEach(([y1, y2], idx) => {
+        fillMuscle(() => {
+          ctx.beginPath();
+          const wBot = idx === 2 ? 12 : 16;
+          ctx.moveTo(s * 2, y1);
+          ctx.quadraticCurveTo(s * 10, y1 - 2, s * 16, y1 + 2);
+          ctx.lineTo(s * wBot, y2 - 2);
+          ctx.quadraticCurveTo(s * 8, y2 + 2, s * 2, y2);
+          ctx.closePath();
+        }, isOn('m-abs'), w);
+        inkLines(new Array(new Array(s * 5, y1 + 4, s * 9, (y1 + y2) / 2, s * 13, y2 - 4)), isOn('m-abs'));
+      });
+    });
+
+    function drawArm(s, shA, elA) {
+      ctx.save();
+      ctx.translate(s * 40, -86);
+      ctx.rotate(shA);
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(-s * 6, -8);
+        ctx.bezierCurveTo(s * 15, -10, s * 19, 12, s * 9, 26);
+        ctx.lineTo(-s * 5, 22);
+        ctx.closePath();
+      }, isOn('m-shoulders'), w);
+      inkLines(new Array(
+        new Array(s * 6, -5, s * 13, 8, s * 8, 22),
+        new Array(s * 2, -4, s * 8, 9, s * 4, 22),
+        new Array(-s * 2, -2, s * 3, 10, 0, 22)
+      ), isOn('m-shoulders'));
+
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(-s * 5, 20);
+        ctx.lineTo(s * 9, 23);
+        ctx.bezierCurveTo(s * 14, 36, s * 12, 50, s * 6, 58);
+        ctx.lineTo(-s * 6, 58);
+        ctx.bezierCurveTo(-s * 11, 46, -s * 10, 32, -s * 5, 20);
+        ctx.closePath();
+      }, isOn('m-arms'), w);
+      inkLines(new Array(
+        new Array(s * 3, 23, s * 6, 40, s * 3, 55),
+        new Array(0, 23, s * 1, 40, 0, 55),
+        new Array(-s * 3, 24, -s * 5, 40, -s * 2, 55)
+      ), isOn('m-arms'));
+
+      ctx.translate(0, 58);
+      ctx.rotate(elA);
+      fillMuscle(() => {
+        ctx.beginPath();
+        ctx.moveTo(-s * 6, 0);
+        ctx.lineTo(s * 6, 0);
+        ctx.bezierCurveTo(s * 10, 14, s * 7, 32, s * 4, 48);
+        ctx.lineTo(-s * 4, 48);
+        ctx.bezierCurveTo(-s * 8, 32, -s * 9, 14, -s * 6, 0);
+        ctx.closePath();
+      }, isOn('m-arms'), w);
+      inkLines(new Array(
+        new Array(s * 2, 4, s * 3, 24, s * 1, 44),
+        new Array(-s * 2, 4, -s * 3, 24, -s * 1, 44)
+      ), isOn('m-arms'));
+
+      const m = ctx.getTransform();
+      handPts.push({ x: (m.e / dpr) - W / 2, y: (m.f / dpr) - 146 });
+      ctx.fillStyle = '#2a303b';
+      ctx.strokeStyle = '#07090e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 52, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      if (isDBEx) {
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-13, 50, 26, 4);
+        ctx.fillStyle = accent; ctx.fillRect(-15, 45, 5, 14); ctx.fillRect(10, 45, 5, 14);
+      } else if (isKBEx) {
+        ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 55, 6, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, 64, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (isBandEx) {
+        ctx.fillStyle = '#1e293b'; ctx.strokeStyle = accent; ctx.lineWidth = 1.5;
+        ctx.fillRect(-7, 49, 14, 5); ctx.strokeRect(-7, 49, 14, 5);
+      }
+      ctx.restore();
+    }
+
+    drawArm(-1, shL, elL);
+    drawArm(1, shR, elR);
+    ctx.restore();
+    ctx.restore();
+
+    if (handPts.length === 2) {
+      const [h1, h2] = handPts;
+      ctx.save();
+      ctx.translate(W / 2, 146);
+      if (isBarbellEx) {
+        const ang = Math.atan2(h2.y - h1.y, h2.x - h1.x);
+        const cx = (h1.x + h2.x) / 2, cy = (h1.y + h2.y) / 2;
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-78, -2.5, 156, 5);
+        ctx.fillStyle = accent;
+        ctx.fillRect(-74, -14, 7, 28); ctx.fillRect(-65, -11, 5, 22);
+        ctx.fillRect(67, -14, 7, 28); ctx.fillRect(60, -11, 5, 22);
+      } else if (isBandEx) {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        if (mode === 'pullapart' || mode === 'latraise') {
+          ctx.moveTo(h1.x, h1.y);
+          ctx.lineTo(h2.x, h2.y);
+        } else {
+          ctx.moveTo(h1.x, h1.y);
+          ctx.lineTo(-17, 144);
+          ctx.lineTo(17, 144);
+          ctx.lineTo(h2.x, h2.y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  animFrameId = requestAnimationFrame(renderFrame);
+}
+function renderStep() {
+  clearInterval(timerInterval);
+  clearInterval(repInterval);
+  cancelAnimationFrame(animFrameId);
+  isPausedRest = false;
+  const item = playlist.at(currentIdx);
+  const lowerTitle = (selectedCat.title || '').toLowerCase();
+  const isBandCat = selectedCat.id === 'bands' || selectedCat.equip === 'Bands' || lowerTitle.includes('band');
+  const showWeights = Boolean(selectedCat.weighted) && !isBandCat && item.isMain;
+  const restDuration = !item.isMain ? 15 : showWeights ? 60 : 30;
+  secondsLeft = restDuration;
+
+  document.getElementById('phase-badge').textContent = item.phase;
+  document.getElementById('target-reps').textContent = item.isMain ? 'Rep 1 / 12' : 'Warmup 1 / 10';
+  document.getElementById('ex-name').textContent = item.name;
+  document.getElementById('ex-cue').textContent = '"' + item.cue + '"';
+  document.getElementById('weight-panel').style.display = showWeights ? 'flex' : 'none';
+
+  speakText(item.name + '. ' + item.cue);
+
+  const stage = document.querySelector('.visual-stage');
+  stage.innerHTML = new Array(
+    '<div class="hud-row"><span class="hud-chip" id="live-status">▶ ACTIVE</span><span class="hud-chip">🔥 ' + caloriesBurned + ' KCAL</span><div style="display:flex;gap:5px;"><button class="mini-btn" id="hud-mute-btn" style="padding:3px 8px;font-size:0.76rem;" onclick="toggleVoiceMute()">' + (isVoiceMuted ? '🔇' : '🔊') + '</button><button class="mini-btn" style="padding:3px 8px;font-size:0.72rem;" onclick="toggleSpeed()">' + (isSlowMo ? '0.5x' : '1.0x') + '</button></div></div>',
+    '<div id="athlete-3d-wrap"></div>',
+    '<button class="btn" style="margin-top:8px;padding:11px;font-size:0.86rem;background:linear-gradient(90deg,#059669,#10b981);color:#fff;" onclick="finishAndSave()">✓ FINISH & SAVE PROGRESS NOW</button>'
+  ).join('');
+
+  buildAnatomicalCanvas(document.getElementById('athlete-3d-wrap'), getMotionMode(item.name), item.muscles, selectedCat.equip, item.name, item.isMain);
+  document.getElementById('timer-text').textContent = '00:' + String(restDuration).padStart(2, '0');
+
+  let repCount = 1;
+  const maxReps = item.isMain ? 12 : 10;
+  const stepMs = isSlowMo ? 3400 : 1750;
+  repInterval = setInterval(() => {
+    repCount++;
+    if (repCount <= maxReps) {
+      document.getElementById('target-reps').textContent = item.isMain ? ('Rep ' + repCount + ' / 12') : ('Warmup ' + repCount + ' / 10');
+    } else {
+      clearInterval(repInterval);
+      isPausedRest = true;
+      document.getElementById('live-status').textContent = '⏸ REST (' + restDuration + 'S)';
+      playBeep();
+      startRestTimer();
+    }
+  }, stepMs);
+}
+
+function adjustPlates(delta) {
+  plateTotalKg = Math.max(0, plateTotalKg + delta);
+  const perSide = (plateTotalKg / 2).toFixed(1).replace('.0', '');
+  document.getElementById('total-plate-text').textContent = plateTotalKg + ' kg Total (' + perSide + ' kg / side)';
+}
+
+function logSetWeight() {
+  totalLoggedKg += plateTotalKg * 12;
+  alert('Logged ' + plateTotalKg + ' kg × 12 reps!');
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.4);
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(300);
+}
+
+function startRestTimer() {
+  clearInterval(repInterval);
+  clearInterval(timerInterval);
+  isPausedRest = true;
+  const item = playlist.at(currentIdx);
+  const lowerTitle = (selectedCat.title || '').toLowerCase();
+  const isBandCat = selectedCat.id === 'bands' || selectedCat.equip === 'Bands' || lowerTitle.includes('band');
+  const showWeights = Boolean(selectedCat.weighted) && !isBandCat && item.isMain;
+  secondsLeft = !item.isMain ? 15 : showWeights ? 60 : 30;
+  document.getElementById('timer-text').textContent = '00:' + String(secondsLeft).padStart(2, '0');
+  timerInterval = setInterval(() => {
+    secondsLeft--;
+    document.getElementById('timer-text').textContent = '00:' + String(secondsLeft).padStart(2, '0');
+    if (secondsLeft === 3 || secondsLeft === 2 || secondsLeft === 1) {
+      speakText(String(secondsLeft));
+    }
+    if (secondsLeft <= 0) {
+      clearInterval(timerInterval);
+      playBeep();
+      nextStep();
+    }
+  }, 1000);
+}
+
+function nextStep() {
+  caloriesBurned += (playlist.at(currentIdx).kcal || 6);
+  completedCount++;
+  if (currentIdx < playlist.length - 1) { currentIdx++; renderStep(); }
+  else { finishAndSave(); }
+}
+
+function finishAndSave() {
+  clearInterval(timerInterval);
+  clearInterval(repInterval);
+  cancelAnimationFrame(animFrameId);
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  caloriesBurned += (playlist.at(currentIdx).kcal || 6);
+  completedCount++;
+  const rawSaved = localStorage.getItem('ironpeer_history');
+  const savedHistory = rawSaved ? JSON.parse(rawSaved) : new Array();
+  savedHistory.push({ date: new Date().toLocaleDateString(), workout: selectedCat.title, done: completedCount, kcal: caloriesBurned, vol: totalLoggedKg });
+  localStorage.setItem('ironpeer_history', JSON.stringify(savedHistory));
+
+  const s5 = document.getElementById('screen-5');
+  s5.innerHTML = '';
+  const h2 = document.createElement('h2');
+  h2.textContent = 'Progress Saved ✓';
+  const sub = document.createElement('p');
+  sub.className = 'sub';
+  sub.textContent = 'Session saved! Burned: ' + caloriesBurned + ' kcal | Completed: ' + completedCount + ' / ' + playlist.length + ' | Volume: ' + totalLoggedKg + ' kg | Saved Sessions: ' + savedHistory.length;
+  const btn = document.createElement('button');
+  btn.className = 'btn';
+  btn.textContent = 'Start Another Workout';
+  btn.onclick = () => goScreen(2);
+  s5.append(h2, sub, btn);
+  goScreen(5);
+}
+
+function prevStep() {
+  if (currentIdx > 0) { currentIdx--; renderStep(); }
+}
+
+init();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
