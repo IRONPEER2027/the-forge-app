@@ -11,7 +11,7 @@
   "theme_color": "#00d2ff",
   "icons": [
     {
-      "src": "Screenshot_20261212_210533_Photo Editor.png",
+      "src": "./Screenshot_20261212_210533_Photo%20Editor.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
