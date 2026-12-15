@@ -1,7 +1,7 @@
 const PASS_DAYS = 30;
 const DAY_MS = 86400000;
-let selectedCat = CATEGORIES.at(0);
-let playlist = new Array();
+let selectedCat = CATEGORIES[0];
+let playlist = [];
 let currentIdx = 0;
 let plateTotalKg = 10;
 let totalLoggedKg = 0;
@@ -25,8 +25,7 @@ function checkPassStatus() {
   const unlockedAt = Number(localStorage.getItem('ironpeer_unlocked_at') || 0);
   if (!unlockedAt) return;
   const elapsed = Date.now() - unlockedAt;
-  const remainingMs = (PASS_DAYS * DAY_MS) - elapsed;
-  if (remainingMs <= 0) {
+  if ((PASS_DAYS * DAY_MS) - elapsed <= 0) {
     isUnlocked = false;
     localStorage.removeItem('ironpeer_unlocked');
     localStorage.removeItem('ironpeer_unlocked_at');
@@ -38,13 +37,6 @@ function checkPassStatus() {
 document.addEventListener('visibilitychange', () => {
   const shield = document.getElementById('privacy-shield');
   if (shield) shield.classList.toggle('active', document.hidden);
-});
-
-window.addEventListener('keyup', (e) => {
-  if (e.key === 'PrintScreen') {
-    const shield = document.getElementById('privacy-shield');
-    if (shield) { shield.classList.add('active'); setTimeout(() => shield.classList.remove('active'), 2500); }
-  }
 });
 
 function syncVoiceButtons() {
@@ -211,3 +203,5 @@ const CAT_BANKS = {
     { name: 'Seated Scapular Back Rows', muscles: ['m-traps', 'm-sides'] }, { name: 'Seated Flutter Kicks', muscles: ['m-abs', 'm-quads'] },
     { name: 'Seated Lateral Arm Raises', muscles: ['m-shoulders'] }, { name: 'Seated Front Arm Raises', muscles: ['m-shoulders'] },
     { name: 'Seated Bicep Hammer Curls', muscles: ['m-arms'] }, { name: 'Seated Oblique Side Crunches', muscles: ['m-sides', 'm-abs'] },
+    { name: 'Chair-Supported Split Squats', muscles: ['m-quads', 'm-calves'] }, { name: 'Seated Hip Abductor Leg Spreads', muscles: ['m-quads', 'm-sides'] },
+    { name: 'Seated Straight-Leg Raises', muscles: ['m-quads', 'm-abs'] }, { name: 'Chair Incline Push-Ups', muscles: ['m-chest', 'm-shoulders', 'm-arms'] },
