@@ -1,1 +1,8 @@
-assetlinks.json
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.ironpeer.app",
+        "sha256_cert_fingerprints": ["5F:19:5F:2F:69:14:07:2E:C7:F5:D7:63:46:6C:48:CE:35:2E:47:2C:09:9B:B2:55:FB:99:DD:7D:F0:3B:9A:C5"]
+      }
+    }]
