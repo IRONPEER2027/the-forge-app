@@ -14,7 +14,7 @@ document.getElementById('root').innerHTML = `
   <section class="screen active" id="screen-1">
     <div class="card">
       <div style="margin-bottom:14px;border-radius:14px;overflow:hidden;border:1px solid var(--border);box-shadow:0 0 22px var(--accent-glow);">
-        <img src="hero-man.png" alt="IRONPEER Muscle Anatomy" style="width:100%;display:block;object-fit:cover;" />
+        <img src="Screenshot_20261215_171115_Gallery.jpg" alt="IRONPEER Muscle Anatomy" style="width:100%;display:block;object-fit:cover;" />
       </div>
       <div class="warn-title">⚠️ HEALTH & SAFETY DISCLAIMER</div>
       <p class="sub" style="margin-top:8px;line-height:1.45;">
