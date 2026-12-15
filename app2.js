@@ -1,6 +1,6 @@
 const PASS_DAYS = 30;
 const DAY_MS = 86400000;
-let selectedCat = CATEGORIES.at(0);
+let selectedCat = typeof CATEGORIES !== 'undefined' ? CATEGORIES.at(0) : null;
 let playlist = new Array();
 let currentIdx = 0;
 let plateTotalKg = 10;
@@ -153,12 +153,6 @@ async function verifyCode() {
   }
 }
 
-function setTheme(color, glow) {
-  document.documentElement.style.setProperty('--accent', color);
-  document.documentElement.style.setProperty('--accent-glow', glow);
-  if (document.getElementById('screen-4').classList.contains('active')) renderStep();
-}
-
 function updateProfile() {
   const age = +document.getElementById('age-input').value;
   const weight = +document.getElementById('weight-input').value;
@@ -168,15 +162,6 @@ function updateProfile() {
   document.getElementById('height-val').textContent = height + ' cm';
   document.getElementById('summary-cals').textContent = Math.max(1500, Math.round(weight * 28)).toLocaleString() + ' kcal';
   document.getElementById('summary-protein').textContent = Math.max(90, Math.round(weight * 1.8)) + ' g';
-}
-
-function goScreen(id) {
-  clearInterval(timerInterval);
-  clearInterval(repInterval);
-  cancelAnimationFrame(animFrameId);
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('screen-' + id).classList.add('active');
 }
 
 function toggleSpeed() { isSlowMo = !isSlowMo; renderStep(); }
@@ -217,3 +202,17 @@ function buildUnique40(cat) {
   let sIdx = 0, baseIdx = 0;
   while (unique.length < 40 && unique.length > 0) {
     const src = unique.at(baseIdx % unique.length);
+    const candidateName = src.name + ' (' + suffixes.at(sIdx % suffixes.length) + ')';
+    if (!seen.has(candidateName.toLowerCase())) {
+      seen.add(candidateName.toLowerCase());
+      unique.push(Object.assign({}, src, { name: candidateName }));
+    }
+    baseIdx++;
+    if (baseIdx % unique.length === 0) sIdx++;
+  }
+  return unique.slice(0, 40);
+}
+
+function startSession() {
+  const mainWorkouts = buildUnique40(selectedCat).map(w => Object.assign({}, w, {
+    phase: selectedCat.isWarmupCat ? 'WARM-UP' : 'MAIN WORKOUT',
