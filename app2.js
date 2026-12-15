@@ -214,5 +214,3 @@ function buildUnique40(cat) {
 }
 
 function startSession() {
-  const mainWorkouts = buildUnique40(selectedCat).map(w => Object.assign({}, w, {
-    phase: selectedCat.isWarmupCat ? 'WARM-UP' : 'MAIN WORKOUT',
