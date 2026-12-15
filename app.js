@@ -1,4 +1,4 @@
-const GUMROAD_PRODUCT_ID = 'ironpeer-30day';
+const GUMROAD_PRODUCT_ID = 'cccufa';
 const OWNER_PIN = 'IRON2027';
 let isUnlocked = localStorage.getItem('ironpeer_unlocked') === 'true';
 
@@ -54,8 +54,8 @@ document.getElementById('root').innerHTML = `
   <section class="screen" id="screen-pay">
     <div class="card">
       <h2 style="color:var(--accent);">Unlock 30-Day Full Access</h2>
-      <p class="sub" style="margin-top:6px;">Get unlimited access to all 500+ workouts, anatomical muscle animations, voice coaching, and weight tracking for £2.99.</p>
-      <a href="https://gumroad.com" target="_blank" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:14px;">Get 30-Day Pass — £2.99</a>
+      <p class="sub" style="margin-top:6px;">Get unlimited access to all 500+ workouts, anatomical muscle animations, voice coaching, and weight tracking for £4.99.</p>
+      <a href="https://gumroad.com" target="_blank" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:14px;">Get 30-Day Pass — £4.99</a>
       <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px;">
         <label class="sub" style="display:block;margin-bottom:6px;">Already have a License Key or PIN?</label>
         <input id="unlock-input" class="input-box" type="text" placeholder="Enter License Key..." />
