@@ -69,21 +69,31 @@ document.getElementById('root').innerHTML = `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;"><h2>Session Setup</h2><button class="mini-btn" onclick="goScreen(2)">← Back</button></div>
       <div class="voice-bar" style="margin-top:12px;">
-        <button class="mini-btn active" id="v-female" onclick="setVoiceGender('female')">👩 Female Coach</button>
-        <button class="mini-btn" id="v-male" onclick="setVoiceGender('male')">👨 Male Coach</button>
+        <button class="mini-btn active" id="v-female" onclick="setVoiceGender('female')">👩 Female</button>
+        <button class="mini-btn" id="v-male" onclick="setVoiceGender('male')">👨 Male</button>
         <button class="mini-btn" id="v-mute" onclick="toggleVoiceMute()">🔊 Voice</button>
       </div>
-      <div class="slider-group" style="margin-top:14px;"><div class="slider-head"><span>Age</span><strong id="age-val">32 yrs</strong></div><input type="range" id="age-input" min="16" max="80" value="32" oninput="updateProfile()" /></div>
-      <div class="slider-group"><div class="slider-head"><span>Body Weight</span><strong id="weight-val">75 kg</strong></div><input type="range" id="weight-input" min="40" max="160" value="75" oninput="updateProfile()" /></div>
-      <div class="slider-group"><div class="slider-head"><span>Height</span><strong id="height-val">175 cm</strong></div><input type="range" id="height-input" min="140" max="215" value="175" oninput="updateProfile()" /></div>
+      <div class="slider-group" style="margin-top:14px;"><div class="slider-head"><span>🎂 Age</span><strong id="age-val">32 yrs</strong></div><input type="range" id="age-input" min="16" max="80" value="32" oninput="updateProfile()" /></div>
+      <div class="slider-group"><div class="slider-head"><span>⚖️ Body Weight</span><strong id="weight-val">75 kg</strong></div><input type="range" id="weight-input" min="40" max="160" value="75" oninput="updateProfile()" /></div>
+      <div class="slider-group"><div class="slider-head"><span>📏 Height</span><strong id="height-val">175 cm</strong></div><input type="range" id="height-input" min="140" max="215" value="175" oninput="updateProfile()" /></div>
       <div class="macro-row"><div class="macro-box"><span>Daily Target</span><strong id="summary-cals">2,100 kcal</strong></div><div class="macro-box"><span>Daily Protein</span><strong id="summary-protein">135 g</strong></div></div>
       <button class="btn" style="margin-top:14px;" onclick="startSession()">Start Workout Session →</button>
     </div>
   </section>
   <section class="screen" id="screen-4">
-    <div class="card" style="padding-bottom:84px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;"><span class="badge" id="phase-badge">Workout 1 / 40</span><span class="badge" id="target-reps">Rep 1 / 12</span></div>
-      <h2 id="ex-name" style="margin-top:8px;font-size:1.15rem;">Workout Name</h2>
+    <div class="card" style="padding-bottom:118px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span class="badge" id="phase-badge">Workout 1 / 40</span>
+        <span class="badge" id="cal-badge">🔥 0 kcal</span>
+        <span class="badge" id="target-reps">Rep 1 / 12</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;">
+        <h2 id="ex-name" style="font-size:1.1rem;">Workout Name</h2>
+        <div style="display:flex;gap:6px;">
+          <button class="mini-btn" id="speed-btn" onclick="toggleSpeed()">1.0x</button>
+          <button class="mini-btn" id="hud-mute-btn" onclick="toggleVoiceMute()">🔊</button>
+        </div>
+      </div>
       <p id="ex-cue" class="sub" style="margin-top:4px;font-style:italic;">"Form cue..."</p>
       <div class="visual-stage"></div>
       <div id="weight-panel" class="weight-panel" style="display:none;">
@@ -93,11 +103,20 @@ document.getElementById('root').innerHTML = `
         </div>
       </div>
     </div>
-    <div class="timer-bar" style="position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(10,14,23,0.96);border-top:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;backdrop-filter:blur(8px);">
-      <button class="mini-btn" style="flex:1;padding:12px;font-size:0.95rem;font-weight:700;" onclick="prevStep()">◀ Prev</button>
-      <div class="timer-val" id="timer-text" style="min-width:74px;text-align:center;">00:30</div>
-      <button class="mini-btn" style="flex:1;padding:12px;font-size:0.95rem;font-weight:700;border-color:var(--accent);color:var(--accent);" onclick="nextStep()">Next ▶</button>
+    <div style="position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(10,14,23,0.97);border-top:1px solid var(--border);padding:10px 14px;backdrop-filter:blur(8px);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <button class="mini-btn" style="flex:1;padding:10px;font-weight:700;" onclick="prevStep()">◀ Prev</button>
+        <div class="timer-val" id="timer-text" style="min-width:92px;text-align:center;font-size:1rem;">REP 1/12</div>
+        <button class="mini-btn" style="flex:1;padding:10px;font-weight:700;border-color:var(--accent);color:var(--accent);" onclick="nextStep()">Next ▶</button>
+      </div>
+      <button class="mini-btn" style="width:100%;margin-top:8px;padding:9px;border-color:#f43f5e;color:#f43f5e;font-weight:700;" onclick="finishWorkoutEarly()">✓ Finish Workout Early</button>
     </div>
   </section>
-  <section class="screen" id="screen-5"><div class="card"><h2>Progress Saved ✓</h2><p class="sub">Great work!</p><button class="btn" onclick="goScreen(2)">Start Another Workout</button></div></section>
+  <section class="screen" id="screen-5">
+    <div class="card">
+      <h2>Workout Complete ✓</h2>
+      <p class="sub" id="finish-summary" style="margin:10px 0 16px;line-height:1.5;">Great work!</p>
+      <button class="btn" onclick="goScreen(2)">Start Another Workout</button>
+    </div>
+  </section>
 `;
