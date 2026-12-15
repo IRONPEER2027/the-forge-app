@@ -85,7 +85,8 @@ function speakText(t) {
 async function verifyCode() {
   const entered = document.getElementById('unlock-input').value.trim();
   const errEl = document.getElementById('code-error');
-  if (entered.toUpperCase() === OWNER_PIN || entered.toUpperCase() === 'FORGE299') {
+  if (!entered) { errEl.style.display = 'block'; return; }
+  if (entered.toUpperCase() === OWNER_PIN) {
     isUnlocked = true;
     localStorage.setItem('ironpeer_unlocked', 'true');
     localStorage.setItem('ironpeer_unlocked_at', String(Date.now()));
@@ -94,7 +95,28 @@ async function verifyCode() {
     goScreen(3);
     return;
   }
-  errEl.style.display = 'block';
+  try {
+    const res = await fetch('https://gumroad.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'product_id=' + encodeURIComponent(GUMROAD_PRODUCT_ID) + '&license_key=' + encodeURIComponent(entered)
+    });
+    const data = await res.json();
+    if (data.success && data.uses <= 1) {
+      isUnlocked = true;
+      localStorage.setItem('ironpeer_unlocked', 'true');
+      localStorage.setItem('ironpeer_unlocked_at', String(Date.now()));
+      document.getElementById('header-badge').textContent = '30-DAY PASS ✓';
+      errEl.style.display = 'none';
+      goScreen(3);
+    } else {
+      errEl.textContent = data.uses > 1 ? 'Key already used on another device.' : 'Invalid license key.';
+      errEl.style.display = 'block';
+    }
+  } catch (e) {
+    errEl.textContent = 'Connection error. Check internet and try again.';
+    errEl.style.display = 'block';
+  }
 }
 function toggleSpeed() {
   isSlowMo = !isSlowMo;
