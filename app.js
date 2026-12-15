@@ -2,22 +2,41 @@ const GUMROAD_PRODUCT_ID = 'ironpeer-30day';
 const OWNER_PIN = 'IRON2027';
 let isUnlocked = localStorage.getItem('ironpeer_unlocked') === 'true';
 
+function goScreen(id) {
+  if (typeof timerInterval !== 'undefined') clearInterval(timerInterval);
+  if (typeof repInterval !== 'undefined') clearInterval(repInterval);
+  if (typeof animFrameId !== 'undefined') cancelAnimationFrame(animFrameId);
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('screen-' + id);
+  if (target) target.classList.add('active');
+}
+
+function setTheme(color, glow) {
+  document.documentElement.style.setProperty('--accent', color);
+  document.documentElement.style.setProperty('--accent-glow', glow);
+  const s4 = document.getElementById('screen-4');
+  if (s4 && s4.classList.contains('active') && typeof renderStep === 'function') renderStep();
+}
+
 document.getElementById('root').innerHTML = `
   <header class="app-header">
     <div>
       <div class="brand-title">IRONPEER</div>
       <div class="brand-sub">TARGETED HOME FITNESS</div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <div class="theme-dots" style="display:flex;gap:5px;">
-        <button class="dot" style="background:#00d2ff;" onclick="setTheme('#00d2ff','rgba(0,210,255,0.35)')"></button>
-        <button class="dot" style="background:#10b981;" onclick="setTheme('#10b981','rgba(16,185,129,0.35)')"></button>
-        <button class="dot" style="background:#f59e0b;" onclick="setTheme('#f59e0b','rgba(245,158,11,0.35)')"></button>
-        <button class="dot" style="background:#f43f5e;" onclick="setTheme('#f43f5e','rgba(244,63,94,0.35)')"></button>
-      </div>
-      <span class="badge" id="header-badge">${isUnlocked ? '30-DAY PASS ✓' : 'PREVIEW MODE'}</span>
-    </div>
+    <span class="badge" id="header-badge">${isUnlocked ? '30-DAY PASS ✓' : 'PREVIEW MODE'}</span>
   </header>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:rgba(15,23,42,0.92);border-bottom:1px solid var(--border);">
+    <span style="font-size:0.75rem;color:var(--muted);font-weight:700;letter-spacing:1px;">NEON THEME</span>
+    <div style="display:flex;gap:12px;">
+      <button type="button" style="width:22px;height:22px;border-radius:50%;background:#00d2ff;border:2px solid #ffffff;cursor:pointer;" onclick="setTheme('#00d2ff','rgba(0,210,255,0.35)')"></button>
+      <button type="button" style="width:22px;height:22px;border-radius:50%;background:#10b981;border:2px solid #ffffff;cursor:pointer;" onclick="setTheme('#10b981','rgba(16,185,129,0.35)')"></button>
+      <button type="button" style="width:22px;height:22px;border-radius:50%;background:#f59e0b;border:2px solid #ffffff;cursor:pointer;" onclick="setTheme('#f59e0b','rgba(245,158,11,0.35)')"></button>
+      <button type="button" style="width:22px;height:22px;border-radius:50%;background:#f43f5e;border:2px solid #ffffff;cursor:pointer;" onclick="setTheme('#f43f5e','rgba(244,63,94,0.35)')"></button>
+    </div>
+  </div>
 
   <section class="screen active" id="screen-1">
     <div class="card">
@@ -37,15 +56,7 @@ document.getElementById('root').innerHTML = `
 
   <section class="screen" id="screen-2">
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h2 style="font-size:1.1rem;">Select Training Focus</h2>
-        <div class="theme-dots">
-          <button class="dot" style="background:#00d2ff;" onclick="setTheme('#00d2ff','rgba(0,210,255,0.35)')"></button>
-          <button class="dot" style="background:#10b981;" onclick="setTheme('#10b981','rgba(16,185,129,0.35)')"></button>
-          <button class="dot" style="background:#f59e0b;" onclick="setTheme('#f59e0b','rgba(245,158,11,0.35)')"></button>
-          <button class="dot" style="background:#f43f5e;" onclick="setTheme('#f43f5e','rgba(244,63,94,0.35)')"></button>
-        </div>
-      </div>
+      <h2 style="font-size:1.1rem;margin-bottom:4px;">Select Training Focus</h2>
       <p class="sub">Over 500 targeted workouts with live anatomical guidance.</p>
       <div id="category-list" class="cat-grid"></div>
     </div>
