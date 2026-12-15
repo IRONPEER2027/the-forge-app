@@ -13,7 +13,9 @@ document.getElementById('root').innerHTML = `
 
   <section class="screen active" id="screen-1">
     <div class="card">
-      <div id="front-man-stage" style="display:flex;justify-content:center;align-items:center;min-height:270px;margin-bottom:8px;"></div>
+      <div style="margin-bottom:14px;border-radius:14px;overflow:hidden;border:1px solid var(--border);box-shadow:0 0 22px var(--accent-glow);">
+        <img src="hero-man.png" alt="IRONPEER Muscle Anatomy" style="width:100%;display:block;object-fit:cover;" />
+      </div>
       <div class="warn-title">⚠️ HEALTH & SAFETY DISCLAIMER</div>
       <p class="sub" style="margin-top:8px;line-height:1.45;">
         IRONPEER provides general fitness guidance and workout tracking only. Consult a physician before beginning any exercise program. Stop immediately if you experience pain, dizziness, or shortness of breath.
@@ -121,10 +123,3 @@ document.getElementById('root').innerHTML = `
     </div>
   </section>
 `;
-
-window.addEventListener('DOMContentLoaded', () => {
-  const frontStage = document.getElementById('front-man-stage');
-  if (frontStage && typeof buildAnatomicalCanvas === 'function') {
-    buildAnatomicalCanvas(frontStage, 'latraise', ['m-chest', 'm-shoulders', 'm-arms', 'm-abs'], 'Bodyweight', 'IRONPEER Showcase', false);
-  }
-});
