@@ -1,7 +1,7 @@
 const PASS_DAYS = 30;
 const DAY_MS = 86400000;
-let selectedCat = CATEGORIES[0];
-let playlist = [];
+let selectedCat = CATEGORIES.at(0);
+let playlist = new Array();
 let currentIdx = 0;
 let plateTotalKg = 10;
 let totalLoggedKg = 0;
@@ -24,8 +24,7 @@ if ('speechSynthesis' in window) {
 function checkPassStatus() {
   const unlockedAt = Number(localStorage.getItem('ironpeer_unlocked_at') || 0);
   if (!unlockedAt) return;
-  const elapsed = Date.now() - unlockedAt;
-  if ((PASS_DAYS * DAY_MS) - elapsed <= 0) {
+  if ((PASS_DAYS * DAY_MS) - (Date.now() - unlockedAt) <= 0) {
     isUnlocked = false;
     localStorage.removeItem('ironpeer_unlocked');
     localStorage.removeItem('ironpeer_unlocked_at');
@@ -106,12 +105,12 @@ function speakText(text) {
   const femaleVoice = pool.find(v => /gba|sfg|tpf|iol|female|woman|samantha|victoria|zira|fiona|serena|sonia|libby|aria/i.test(v.name));
   if (voiceGender === 'male') {
     if (maleVoice) utter.voice = maleVoice;
-    else if (pool.length > 2) utter.voice = pool[2];
-    else if (pool.length > 1) utter.voice = pool[1];
+    else if (pool.length > 2) utter.voice = pool.at(2);
+    else if (pool.length > 1) utter.voice = pool.at(1);
     utter.pitch = 0.55; utter.rate = 0.94;
   } else {
     if (femaleVoice) utter.voice = femaleVoice;
-    else if (pool.length > 0) utter.voice = pool[0];
+    else if (pool.length > 0) utter.voice = pool.at(0);
     utter.pitch = 1.22; utter.rate = 1.02;
   }
   window.speechSynthesis.speak(utter);
@@ -194,14 +193,27 @@ function buildSmartCue(name, rawCue) {
   return 'Maintain steady posture, control both directions of the movement, and focus on target muscle tension.';
 }
 
-const CAT_BANKS = {
-  chair: [
-    { name: 'Seated Knee Extensions', muscles: ['m-quads'] }, { name: 'Chair Sit-to-Stand Squats', muscles: ['m-quads', 'm-calves'] },
-    { name: 'Seated Overhead Arm Press', muscles: ['m-shoulders', 'm-arms'] }, { name: 'Chair Edge Tricep Dips', muscles: ['m-arms', 'm-chest'] },
-    { name: 'Seated Circular Hip & Torso Rolls', muscles: ['m-abs', 'm-sides'] }, { name: 'Seated Marching High Knees', muscles: ['m-quads', 'm-abs'] },
-    { name: 'Seated Chest Squeeze Press', muscles: ['m-chest', 'm-arms'] }, { name: 'Seated Calf Heel Raises', muscles: ['m-calves'] },
-    { name: 'Seated Scapular Back Rows', muscles: ['m-traps', 'm-sides'] }, { name: 'Seated Flutter Kicks', muscles: ['m-abs', 'm-quads'] },
-    { name: 'Seated Lateral Arm Raises', muscles: ['m-shoulders'] }, { name: 'Seated Front Arm Raises', muscles: ['m-shoulders'] },
-    { name: 'Seated Bicep Hammer Curls', muscles: ['m-arms'] }, { name: 'Seated Oblique Side Crunches', muscles: ['m-sides', 'm-abs'] },
-    { name: 'Chair-Supported Split Squats', muscles: ['m-quads', 'm-calves'] }, { name: 'Seated Hip Abductor Leg Spreads', muscles: ['m-quads', 'm-sides'] },
-    { name: 'Seated Straight-Leg Raises', muscles: ['m-quads', 'm-abs'] }, { name: 'Chair Incline Push-Ups', muscles: ['m-chest', 'm-shoulders', 'm-arms'] },
+function buildUnique40(cat) {
+  if (cat.id === 'warmups_only') return BASE_DB.warmups_only.slice(0, 15);
+  let raw = new Array();
+  if (cat.id === 'gym') raw = FULL_GYM_POOL.concat(FULL_GYM_POOL_2);
+  else if (BASE_DB[cat.id]) raw = BASE_DB[cat.id].slice();
+  else raw = FULL_GYM_POOL.concat(FULL_GYM_POOL_2, BASE_DB.bodyweight);
+
+  if (cat.id.startsWith('legs')) raw = raw.filter(e => e.muscles.includes('m-quads') || e.muscles.includes('m-calves'));
+  else if (cat.id.startsWith('pull')) raw = raw.filter(e => e.muscles.includes('m-sides') || e.muscles.includes('m-traps') || e.name.toLowerCase().includes('curl'));
+  else if (cat.id.startsWith('core')) raw = raw.filter(e => e.muscles.includes('m-abs') || e.muscles.includes('m-sides'));
+  else if (cat.id.startsWith('push')) raw = raw.filter(e => e.muscles.includes('m-chest') || e.muscles.includes('m-shoulders') || e.muscles.includes('m-arms'));
+
+  const seen = new Set();
+  const unique = new Array();
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw.at(i);
+    const key = item.name.toLowerCase().trim();
+    if (!seen.has(key)) { seen.add(key); unique.push(item); }
+    if (unique.length === 40) break;
+  }
+  const suffixes = new Array('Tempo Control', '1.5 Rep', 'Pause Hold', 'Strict Form', 'Power Drive');
+  let sIdx = 0, baseIdx = 0;
+  while (unique.length < 40 && unique.length > 0) {
+    const src = unique.at(baseIdx % unique.length);
