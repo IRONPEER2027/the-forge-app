@@ -13,6 +13,7 @@ document.getElementById('root').innerHTML = `
 
   <section class="screen active" id="screen-1">
     <div class="card">
+      <div id="front-man-stage" style="display:flex;justify-content:center;align-items:center;min-height:270px;margin-bottom:8px;"></div>
       <div class="warn-title">⚠️ HEALTH & SAFETY DISCLAIMER</div>
       <p class="sub" style="margin-top:8px;line-height:1.45;">
         IRONPEER provides general fitness guidance and workout tracking only. Consult a physician before beginning any exercise program. Stop immediately if you experience pain, dizziness, or shortness of breath.
@@ -39,11 +40,12 @@ document.getElementById('root').innerHTML = `
       <div id="category-list" class="cat-grid"></div>
     </div>
   </section>
+
   <section class="screen" id="screen-pay">
     <div class="card">
       <h2 style="color:var(--accent);">Unlock 30-Day Full Access</h2>
       <p class="sub" style="margin-top:6px;">Get unlimited access to all 500+ workouts, anatomical muscle animations, voice coaching, and weight tracking for £2.99.</p>
-      <a href="https://ironpeer.gumroad.com/l/ironpeer" target="_blank" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:14px;">Get 30-Day Pass — £2.99</a>
+      <a href="https://gumroad.com" target="_blank" class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:14px;">Get 30-Day Pass — £2.99</a>
       <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px;">
         <label class="sub" style="display:block;margin-bottom:6px;">Already have a License Key or PIN?</label>
         <input id="unlock-input" class="input-box" type="text" placeholder="Enter License Key..." />
@@ -84,8 +86,9 @@ document.getElementById('root').innerHTML = `
       <button class="btn" style="margin-top:14px;" onclick="startSession()">Start Workout Session →</button>
     </div>
   </section>
+
   <section class="screen" id="screen-4">
-    <div class="card">
+    <div class="card" style="padding-bottom:76px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span class="badge" id="phase-badge">Workout 1 / 40</span>
         <span class="badge" id="target-reps">Rep 1 / 12</span>
@@ -102,11 +105,11 @@ document.getElementById('root').innerHTML = `
           <button class="mini-btn" style="border-color:var(--accent);color:var(--accent);" onclick="logSetWeight()">Log Set</button>
         </div>
       </div>
-      <div class="timer-bar">
-        <button class="mini-btn" onclick="prevStep()">◀ Prev</button>
-        <div class="timer-val" id="timer-text">00:30</div>
-        <button class="mini-btn" onclick="nextStep()">Next ▶</button>
-      </div>
+    </div>
+    <div class="timer-bar" style="position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(10,14,23,0.96);border-top:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;backdrop-filter:blur(8px);">
+      <button class="mini-btn" style="flex:1;padding:12px;font-size:0.95rem;font-weight:700;" onclick="prevStep()">◀ Prev</button>
+      <div class="timer-val" id="timer-text" style="min-width:74px;text-align:center;">00:30</div>
+      <button class="mini-btn" style="flex:1;padding:12px;font-size:0.95rem;font-weight:700;border-color:var(--accent);color:var(--accent);" onclick="nextStep()">Next ▶</button>
     </div>
   </section>
 
