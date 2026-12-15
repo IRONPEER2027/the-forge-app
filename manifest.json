@@ -1,20 +1,16 @@
 {
-  "id": "/",
-  "name": "IRONPEER",
+  "name": "IRONPEER — Targeted Home Fitness",
   "short_name": "IRONPEER",
-  "description": "Targeted home fitness workouts with 3D neon muscle anatomy and voice coaching.",
   "start_url": "/",
-  "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#050811",
-  "theme_color": "#00d2ff",
+  "theme_color": "#050811",
   "icons": [
     {
-      "src": "./Screenshot_20261212_210533_Photo%20Editor.png",
+      "src": "1000037127_512x512.jpg",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/jpeg",
+      "purpose": "any maskable"
     }
   ]
 }
