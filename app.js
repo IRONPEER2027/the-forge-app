@@ -8,7 +8,15 @@ document.getElementById('root').innerHTML = `
       <div class="brand-title">IRONPEER</div>
       <div class="brand-sub">TARGETED HOME FITNESS</div>
     </div>
-    <span class="badge" id="header-badge">${isUnlocked ? '30-DAY PASS ✓' : 'PREVIEW MODE'}</span>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="theme-dots" style="display:flex;gap:5px;">
+        <button class="dot" style="background:#00d2ff;" onclick="setTheme('#00d2ff','rgba(0,210,255,0.35)')"></button>
+        <button class="dot" style="background:#10b981;" onclick="setTheme('#10b981','rgba(16,185,129,0.35)')"></button>
+        <button class="dot" style="background:#f59e0b;" onclick="setTheme('#f59e0b','rgba(245,158,11,0.35)')"></button>
+        <button class="dot" style="background:#f43f5e;" onclick="setTheme('#f43f5e','rgba(244,63,94,0.35)')"></button>
+      </div>
+      <span class="badge" id="header-badge">${isUnlocked ? '30-DAY PASS ✓' : 'PREVIEW MODE'}</span>
+    </div>
   </header>
 
   <section class="screen active" id="screen-1">
