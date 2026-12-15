@@ -1,11 +1,28 @@
 const GUMROAD_PRODUCT_ID = 'ironpeer-30day';
 const OWNER_PIN = 'IRON2027';
+const PASS_DAYS = 30;
+const DAY_MS = 86400000;
 let isUnlocked = localStorage.getItem('ironpeer_unlocked') === 'true';
+let selectedCat = null;
+let playlist = new Array();
+let currentIdx = 0;
+let plateTotalKg = 10;
+let totalLoggedKg = 0;
+let caloriesBurned = 0;
+let completedCount = 0;
+let isSlowMo = false;
+let voiceGender = 'female';
+let isVoiceMuted = localStorage.getItem('ironpeer_muted') === 'true';
+let timerInterval = null;
+let repInterval = null;
+let animFrameId = null;
+let isPausedRest = false;
+let secondsLeft = 30;
 
 function goScreen(id) {
-  if (typeof timerInterval !== 'undefined') clearInterval(timerInterval);
-  if (typeof repInterval !== 'undefined') clearInterval(repInterval);
-  if (typeof animFrameId !== 'undefined') cancelAnimationFrame(animFrameId);
+  clearInterval(timerInterval);
+  clearInterval(repInterval);
+  cancelAnimationFrame(animFrameId);
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-' + id);
@@ -16,7 +33,7 @@ function setTheme(color, glow) {
   document.documentElement.style.setProperty('--accent', color);
   document.documentElement.style.setProperty('--accent-glow', glow);
   const s4 = document.getElementById('screen-4');
-  if (s4 && s4.classList.contains('active') && typeof renderStep === 'function') renderStep();
+  if (s4 && s4.classList.contains('active')) renderStep();
 }
 
 document.getElementById('root').innerHTML = `
@@ -142,3 +159,9 @@ document.getElementById('root').innerHTML = `
     </div>
   </section>
 `;
+
+const APP_CATS = new Array(
+  { id: 'warmups_only', title: 'Warm-Ups & Joint Mobility (Standalone)', desc: '15 full-body warm-ups & circular hip/shoulder drills (15s rest)', weighted: false, equip: 'Bodyweight', isWarmupCat: true },
+  { id: 'chair', title: 'Chair Workouts (Seated & Supported)', desc: '40 dedicated chair movements (no warm-up bundled)', weighted: false, equip: 'Chair', noAutoWarmup: true },
+  { id: 'kettlebell', title: 'Kettlebell Workouts', desc: '40 ballistic & strength kettlebell workouts (12 auto reps)', weighted: true, equip: 'Kettlebell' },
+  { id: 'bands', title: 'Resistance Band Workouts', desc: '40 constant-tension band workouts (12 auto reps)', weighted: false, equip: 'Bands' },
