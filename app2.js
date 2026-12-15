@@ -3,6 +3,8 @@ let playlist = new Array();
 let currentIdx = 0;
 let plateTotalKg = 10;
 let totalLoggedKg = 0;
+let caloriesBurned = 0;
+let completedCount = 0;
 let voiceGender = 'female';
 let isVoiceMuted = localStorage.getItem('ironpeer_muted') === 'true';
 let timerInterval = null;
@@ -11,6 +13,11 @@ let animFrameId = null;
 let isPausedRest = false;
 let isSlowMo = false;
 let secondsLeft = 30;
+
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
 
 function init() {
   const list = document.getElementById('category-list');
@@ -39,25 +46,40 @@ function init() {
 
 function setVoiceGender(g) {
   isVoiceMuted = false;
+  localStorage.setItem('ironpeer_muted', 'false');
   voiceGender = g;
   document.getElementById('v-female').classList.toggle('active', g === 'female');
   document.getElementById('v-male').classList.toggle('active', g === 'male');
+  const m1 = document.getElementById('v-mute'); if (m1) m1.textContent = '🔊 Voice';
+  const m2 = document.getElementById('hud-mute-btn'); if (m2) m2.textContent = '🔊';
   speakText(g === 'female' ? 'Female coach ready.' : 'Male coach ready.');
 }
 
 function toggleVoiceMute() {
   isVoiceMuted = !isVoiceMuted;
   localStorage.setItem('ironpeer_muted', String(isVoiceMuted));
-  document.getElementById('v-mute').textContent = isVoiceMuted ? '🔇 Muted' : '🔊 Voice';
+  const m1 = document.getElementById('v-mute'); if (m1) m1.textContent = isVoiceMuted ? '🔇 Muted' : '🔊 Voice';
+  const m2 = document.getElementById('hud-mute-btn'); if (m2) m2.textContent = isVoiceMuted ? '🔇' : '🔊';
   if (isVoiceMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
 function speakText(t) {
   if (isVoiceMuted || !('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t.replace(/kettlebells?/gi, 'kettle bell'));
-  u.pitch = voiceGender === 'male' ? 0.65 : 1.18;
-  window.speechSynthesis.speak(u);
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t.replace(/kettlebells?/gi, 'kettle bell'));
+    const voices = window.speechSynthesis.getVoices().filter(v => /en/i.test(v.lang));
+    const maleV = voices.find(v => /gbb|rjs|tpd|male|man|daniel|david|arthur|oliver|george|james|ryan|guy/i.test(v.name));
+    const femV = voices.find(v => /gba|sfg|tpf|female|woman|samantha|victoria|zira|fiona|serena|sonia|libby|aria/i.test(v.name));
+    if (voiceGender === 'male') {
+      if (maleV) u.voice = maleV; else if (voices.length > 1) u.voice = voices.at(1);
+      u.pitch = 0.58; u.rate = 0.94;
+    } else {
+      if (femV) u.voice = femV; else if (voices.length > 0) u.voice = voices.at(0);
+      u.pitch = 1.22; u.rate = 1.02;
+    }
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
 }
 
 async function verifyCode() {
@@ -74,6 +96,12 @@ async function verifyCode() {
   }
   errEl.style.display = 'block';
 }
+function toggleSpeed() {
+  isSlowMo = !isSlowMo;
+  const btn = document.getElementById('speed-btn');
+  if (btn) btn.textContent = isSlowMo ? '0.5x' : '1.0x';
+}
+
 function updateProfile() {
   const w = +document.getElementById('weight-input').value;
   document.getElementById('age-val').textContent = document.getElementById('age-input').value + ' yrs';
@@ -113,9 +141,11 @@ function buildUnique40(cat) {
 }
 
 function startSession() {
+  if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance('')); }
   const main = buildUnique40(selectedCat).map(w => Object.assign({}, w, { phase: selectedCat.isWarmupCat ? 'WARM-UP' : 'MAIN WORKOUT', isMain: !selectedCat.isWarmupCat }));
   playlist = (selectedCat.isWarmupCat || selectedCat.noAutoWarmup) ? main : WARMUPS.map(w => Object.assign({}, w, { phase: 'WARM-UP', isMain: false })).concat(main, COOLDOWNS.map(c => Object.assign({}, c, { phase: 'COOLDOWN', isMain: false })));
-  currentIdx = 0; goScreen(4); renderStep();
+  currentIdx = 0; caloriesBurned = 0; completedCount = 0; totalLoggedKg = 0;
+  goScreen(4); renderStep();
 }
 
 function getAnimMode(name) {
@@ -130,13 +160,28 @@ function getAnimMode(name) {
   return 'curl';
 }
 
+function startRestCountdown() {
+  isPausedRest = true;
+  secondsLeft = selectedCat.isWarmupCat ? 15 : 20;
+  speakText('Set complete. Rest ' + secondsLeft + ' seconds.');
+  document.getElementById('timer-text').textContent = 'REST ' + secondsLeft + 's';
+  timerInterval = setInterval(() => {
+    secondsLeft--;
+    document.getElementById('timer-text').textContent = 'REST ' + secondsLeft + 's';
+    if (secondsLeft === 3 || secondsLeft === 2 || secondsLeft === 1) speakText(String(secondsLeft));
+    if (secondsLeft <= 0) { clearInterval(timerInterval); nextStep(); }
+  }, 1000);
+}
+
 function renderStep() {
   clearInterval(timerInterval); clearInterval(repInterval); cancelAnimationFrame(animFrameId);
+  isPausedRest = false;
   const item = playlist.at(currentIdx);
-  if (!item) { goScreen(5); return; }
+  if (!item) { finishWorkoutEarly(); return; }
   const totalMain = playlist.filter(x => x.isMain).length || playlist.length;
   const mainNum = item.isMain ? playlist.slice(0, currentIdx + 1).filter(x => x.isMain).length : currentIdx + 1;
   document.getElementById('phase-badge').textContent = item.isMain ? `Workout ${mainNum} / ${totalMain}` : `${item.phase} (${currentIdx + 1}/${playlist.length})`;
+  document.getElementById('cal-badge').textContent = `🔥 ${Math.round(caloriesBurned)} kcal`;
   document.getElementById('ex-name').textContent = item.name;
   const cue = item.cue || 'Maintain steady posture, control both directions, and focus on target muscle tension.';
   document.getElementById('ex-cue').textContent = `"${cue}"`;
@@ -144,17 +189,36 @@ function renderStep() {
   const stage = document.querySelector('.visual-stage');
   if (stage && typeof buildAnatomicalCanvas === 'function') buildAnatomicalCanvas(stage, getAnimMode(item.name), item.muscles || new Array('m-chest'), selectedCat.equip || 'Bodyweight', item.name, item.isMain);
   speakText(`${item.name}. ${cue}`);
+
   let rep = 1, maxReps = item.isMain ? 12 : 10;
   document.getElementById('target-reps').textContent = `Rep ${rep} / ${maxReps}`;
-  repInterval = setInterval(() => { rep++; if (rep <= maxReps) document.getElementById('target-reps').textContent = `Rep ${rep} / ${maxReps}`; }, 2200);
-  secondsLeft = item.isMain ? 35 : 25;
-  const upd = () => { document.getElementById('timer-text').textContent = `${String(Math.floor(Math.max(0, secondsLeft) / 60)).padStart(2, '0')}:${String(Math.max(0, secondsLeft) % 60).padStart(2, '0')}`; };
-  upd();
-  timerInterval = setInterval(() => { secondsLeft--; upd(); if (secondsLeft <= 0) nextStep(); }, 1000);
+  document.getElementById('timer-text').textContent = `REP ${rep}/${maxReps}`;
+  repInterval = setInterval(() => {
+    caloriesBurned += 0.7;
+    document.getElementById('cal-badge').textContent = `🔥 ${Math.round(caloriesBurned)} kcal`;
+    if (rep < maxReps) {
+      rep++;
+      document.getElementById('target-reps').textContent = `Rep ${rep} / ${maxReps}`;
+      document.getElementById('timer-text').textContent = `REP ${rep}/${maxReps}`;
+      if (rep === 6 || rep === maxReps) speakText(rep === maxReps ? 'Last rep!' : 'Halfway, 6 reps.');
+    } else {
+      clearInterval(repInterval);
+      completedCount++;
+      startRestCountdown();
+    }
+  }, isSlowMo ? 3200 : 2100);
+}
+
+function finishWorkoutEarly() {
+  clearInterval(timerInterval); clearInterval(repInterval); cancelAnimationFrame(animFrameId);
+  const sum = document.getElementById('finish-summary');
+  if (sum) sum.textContent = `Completed ${completedCount} workouts • Burned ~${Math.round(caloriesBurned)} kcal` + (totalLoggedKg > 0 ? ` • Volume: ${totalLoggedKg} kg` : '');
+  speakText('Workout complete. Great job.');
+  goScreen(5);
 }
 
 function prevStep() { if (currentIdx > 0) { currentIdx--; renderStep(); } else goScreen(3); }
-function nextStep() { if (currentIdx < playlist.length - 1) { currentIdx++; renderStep(); } else goScreen(5); }
+function nextStep() { if (currentIdx < playlist.length - 1) { completedCount++; caloriesBurned += 6; currentIdx++; renderStep(); } else finishWorkoutEarly(); }
 function adjustPlates(d) { plateTotalKg = Math.max(5, plateTotalKg + d); document.getElementById('total-plate-text').textContent = `${plateTotalKg} kg Total (${(plateTotalKg / 2).toFixed(1).replace(/\.0$/, '')} kg / side)`; }
 function logSetWeight() { totalLoggedKg += plateTotalKg * 12; speakText(`${plateTotalKg} kilograms logged.`); }
 
