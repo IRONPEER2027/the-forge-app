@@ -88,7 +88,7 @@ document.getElementById('root').innerHTML = `
   </section>
 
   <section class="screen" id="screen-4">
-    <div class="card" style="padding-bottom:76px;">
+    <div class="card" style="padding-bottom:84px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span class="badge" id="phase-badge">Workout 1 / 40</span>
         <span class="badge" id="target-reps">Rep 1 / 12</span>
@@ -121,3 +121,10 @@ document.getElementById('root').innerHTML = `
     </div>
   </section>
 `;
+
+window.addEventListener('DOMContentLoaded', () => {
+  const frontStage = document.getElementById('front-man-stage');
+  if (frontStage && typeof buildAnatomicalCanvas === 'function') {
+    buildAnatomicalCanvas(frontStage, 'latraise', ['m-chest', 'm-shoulders', 'm-arms', 'm-abs'], 'Bodyweight', 'IRONPEER Showcase', false);
+  }
+});
