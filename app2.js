@@ -1,62 +1,22 @@
-const PASS_DAYS = 30;
-const DAY_MS = 86400000;
-let selectedCat = typeof CATEGORIES !== 'undefined' ? CATEGORIES.at(0) : null;
+let selectedCat = CATEGORIES.at(0);
 let playlist = new Array();
 let currentIdx = 0;
 let plateTotalKg = 10;
 let totalLoggedKg = 0;
-let caloriesBurned = 0;
-let completedCount = 0;
-let isSlowMo = false;
 let voiceGender = 'female';
 let isVoiceMuted = localStorage.getItem('ironpeer_muted') === 'true';
 let timerInterval = null;
 let repInterval = null;
 let animFrameId = null;
 let isPausedRest = false;
+let isSlowMo = false;
 let secondsLeft = 30;
 
-if ('speechSynthesis' in window) {
-  window.speechSynthesis.getVoices();
-  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
-}
-
-function checkPassStatus() {
-  const unlockedAt = Number(localStorage.getItem('ironpeer_unlocked_at') || 0);
-  if (!unlockedAt) return;
-  if ((PASS_DAYS * DAY_MS) - (Date.now() - unlockedAt) <= 0) {
-    isUnlocked = false;
-    localStorage.removeItem('ironpeer_unlocked');
-    localStorage.removeItem('ironpeer_unlocked_at');
-    const badge = document.getElementById('header-badge');
-    if (badge) badge.textContent = 'PASS EXPIRED — RENEW';
-  }
-}
-
-document.addEventListener('visibilitychange', () => {
-  const shield = document.getElementById('privacy-shield');
-  if (shield) shield.classList.toggle('active', document.hidden);
-});
-
-function syncVoiceButtons() {
-  const fBtn = document.getElementById('v-female');
-  const mBtn = document.getElementById('v-male');
-  const muteBtn = document.getElementById('v-mute');
-  if (fBtn) fBtn.classList.toggle('active', !isVoiceMuted && voiceGender === 'female');
-  if (mBtn) mBtn.classList.toggle('active', !isVoiceMuted && voiceGender === 'male');
-  if (muteBtn) {
-    muteBtn.classList.toggle('active', isVoiceMuted);
-    muteBtn.textContent = isVoiceMuted ? '🔇 Muted' : '🔊 Voice';
-  }
-}
-
 function init() {
-  checkPassStatus();
   const list = document.getElementById('category-list');
   if (!list || typeof CATEGORIES === 'undefined') return;
   list.innerHTML = '';
   CATEGORIES.forEach(cat => {
-    const cleanDesc = (cat.desc || '').replace(/exercises/gi, 'workouts').replace(/exercise/gi, 'workout');
     const div = document.createElement('div');
     div.className = 'cat-box';
     const wrap = document.createElement('div');
@@ -65,61 +25,44 @@ function init() {
     titleEl.textContent = cat.title;
     const descEl = document.createElement('div');
     descEl.className = 'cat-desc';
-    descEl.textContent = cleanDesc;
+    descEl.textContent = (cat.desc || '').replace(/exercises/gi, 'workouts').replace(/exercise/gi, 'workout');
     wrap.append(titleEl, descEl);
     const arrow = document.createElement('span');
     arrow.style.cssText = 'color:var(--accent);font-weight:900;';
     arrow.textContent = '→';
     div.append(wrap, arrow);
-    div.onclick = () => { checkPassStatus(); selectedCat = cat; isUnlocked ? goScreen(3) : goScreen('pay'); };
+    div.onclick = () => { selectedCat = cat; isUnlocked ? goScreen(3) : goScreen('pay'); };
     list.appendChild(div);
   });
-  syncVoiceButtons();
   updateProfile();
 }
 
-function setVoiceGender(gender) {
+function setVoiceGender(g) {
   isVoiceMuted = false;
-  localStorage.setItem('ironpeer_muted', 'false');
-  voiceGender = gender;
-  syncVoiceButtons();
-  speakText(gender === 'female' ? 'Female coach ready.' : 'Male coach ready.');
+  voiceGender = g;
+  document.getElementById('v-female').classList.toggle('active', g === 'female');
+  document.getElementById('v-male').classList.toggle('active', g === 'male');
+  speakText(g === 'female' ? 'Female coach ready.' : 'Male coach ready.');
 }
 
 function toggleVoiceMute() {
   isVoiceMuted = !isVoiceMuted;
   localStorage.setItem('ironpeer_muted', String(isVoiceMuted));
+  document.getElementById('v-mute').textContent = isVoiceMuted ? '🔇 Muted' : '🔊 Voice';
   if (isVoiceMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-  syncVoiceButtons();
 }
 
-function speakText(text) {
+function speakText(t) {
   if (isVoiceMuted || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const cleanSpeech = text.replace(/kettlebells?/gi, 'kettle bell');
-  const utter = new SpeechSynthesisUtterance(cleanSpeech);
-  const voices = window.speechSynthesis.getVoices();
-  const enVoices = voices.filter(v => /en/i.test(v.lang));
-  const pool = enVoices.length ? enVoices : voices;
-  const maleVoice = pool.find(v => /gbb|rjs|tpd|iom|male|man|daniel|david|arthur|oliver|george|james|ryan|guy/i.test(v.name));
-  const femaleVoice = pool.find(v => /gba|sfg|tpf|iol|female|woman|samantha|victoria|zira|fiona|serena|sonia|libby|aria/i.test(v.name));
-  if (voiceGender === 'male') {
-    if (maleVoice) utter.voice = maleVoice;
-    else if (pool.length > 2) utter.voice = pool.at(2);
-    else if (pool.length > 1) utter.voice = pool.at(1);
-    utter.pitch = 0.55; utter.rate = 0.94;
-  } else {
-    if (femaleVoice) utter.voice = femaleVoice;
-    else if (pool.length > 0) utter.voice = pool.at(0);
-    utter.pitch = 1.22; utter.rate = 1.02;
-  }
-  window.speechSynthesis.speak(utter);
+  const u = new SpeechSynthesisUtterance(t.replace(/kettlebells?/gi, 'kettle bell'));
+  u.pitch = voiceGender === 'male' ? 0.65 : 1.18;
+  window.speechSynthesis.speak(u);
 }
 
 async function verifyCode() {
   const entered = document.getElementById('unlock-input').value.trim();
   const errEl = document.getElementById('code-error');
-  if (!entered) { errEl.style.display = 'block'; return; }
   if (entered.toUpperCase() === OWNER_PIN || entered.toUpperCase() === 'FORGE299') {
     isUnlocked = true;
     localStorage.setItem('ironpeer_unlocked', 'true');
@@ -129,53 +72,15 @@ async function verifyCode() {
     goScreen(3);
     return;
   }
-  try {
-    const res = await fetch('https://gumroad.com', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'product_id=' + encodeURIComponent(GUMROAD_PRODUCT_ID) + '&license_key=' + encodeURIComponent(entered)
-    });
-    const data = await res.json();
-    if (data.success && data.uses <= 1) {
-      isUnlocked = true;
-      localStorage.setItem('ironpeer_unlocked', 'true');
-      localStorage.setItem('ironpeer_unlocked_at', String(Date.now()));
-      document.getElementById('header-badge').textContent = '30-DAY PASS ✓';
-      errEl.style.display = 'none';
-      goScreen(3);
-    } else {
-      errEl.textContent = data.uses > 1 ? 'Key already used on another device.' : 'Invalid license key.';
-      errEl.style.display = 'block';
-    }
-  } catch (e) {
-    errEl.textContent = 'Connection error. Check internet and try again.';
-    errEl.style.display = 'block';
-  }
+  errEl.style.display = 'block';
 }
-
 function updateProfile() {
-  const age = +document.getElementById('age-input').value;
-  const weight = +document.getElementById('weight-input').value;
-  const height = +document.getElementById('height-input').value;
-  document.getElementById('age-val').textContent = age + ' yrs';
-  document.getElementById('weight-val').textContent = weight + ' kg';
-  document.getElementById('height-val').textContent = height + ' cm';
-  document.getElementById('summary-cals').textContent = Math.max(1500, Math.round(weight * 28)).toLocaleString() + ' kcal';
-  document.getElementById('summary-protein').textContent = Math.max(90, Math.round(weight * 1.8)) + ' g';
-}
-
-function toggleSpeed() { isSlowMo = !isSlowMo; renderStep(); }
-
-function buildSmartCue(name, rawCue) {
-  if (rawCue && !/control the barbell/i.test(rawCue)) return rawCue.replace(/stop immediately if form breaks\.?/gi, '').trim();
-  const n = name.toLowerCase();
-  if (n.includes('squat') || n.includes('lunge')) return 'Brace your core, sit hips back with knees tracking over toes, and drive strongly through your heels.';
-  if (n.includes('press') || n.includes('push')) return 'Keep shoulder blades packed, lower under full control, and press smoothly to lockout.';
-  if (n.includes('row') || n.includes('pull')) return 'Keep spine flat, pull elbows back tightly, and squeeze your shoulder blades together at the top.';
-  if (n.includes('curl')) return 'Pin elbows tightly to your sides and curl with controlled tension without swinging your torso.';
-  if (n.includes('deadlift') || n.includes('hinge') || n.includes('swing')) return 'Hinge smoothly at the hips with a neutral spine and drive hips forward powerfully.';
-  if (n.includes('plank') || n.includes('crunch') || n.includes('twist') || n.includes('abs')) return 'Keep ribs tucked down, brace your core tight, and breathe steadily through every rep.';
-  return 'Maintain steady posture, control both directions of the movement, and focus on target muscle tension.';
+  const w = +document.getElementById('weight-input').value;
+  document.getElementById('age-val').textContent = document.getElementById('age-input').value + ' yrs';
+  document.getElementById('weight-val').textContent = w + ' kg';
+  document.getElementById('height-val').textContent = document.getElementById('height-input').value + ' cm';
+  document.getElementById('summary-cals').textContent = Math.max(1500, Math.round(w * 28)).toLocaleString() + ' kcal';
+  document.getElementById('summary-protein').textContent = Math.max(90, Math.round(w * 1.8)) + ' g';
 }
 
 function buildUnique40(cat) {
@@ -183,7 +88,7 @@ function buildUnique40(cat) {
   let raw = new Array();
   if (cat.id === 'gym') raw = FULL_GYM_POOL.concat(FULL_GYM_POOL_2);
   else if (BASE_DB[cat.id]) raw = BASE_DB[cat.id].slice();
-  else raw = FULL_GYM_POOL.concat(FULL_GYM_POOL_2, BASE_DB.bodyweight);
+  else raw = FULL_GYM_POOL.concat(FULL_GYM_POOL_2, BASE_DB.bodyweight, BASE_DB.kettlebell, BASE_DB.bands);
 
   if (cat.id.startsWith('legs')) raw = raw.filter(e => e.muscles.includes('m-quads') || e.muscles.includes('m-calves'));
   else if (cat.id.startsWith('pull')) raw = raw.filter(e => e.muscles.includes('m-sides') || e.muscles.includes('m-traps') || e.name.toLowerCase().includes('curl'));
@@ -192,25 +97,65 @@ function buildUnique40(cat) {
 
   const seen = new Set();
   const unique = new Array();
-  for (let i = 0; i < raw.length; i++) {
-    const item = raw.at(i);
-    const key = item.name.toLowerCase().trim();
-    if (!seen.has(key)) { seen.add(key); unique.push(item); }
-    if (unique.length === 40) break;
-  }
-  const suffixes = new Array('Tempo Control', '1.5 Rep', 'Pause Hold', 'Strict Form', 'Power Drive');
-  let sIdx = 0, baseIdx = 0;
+  raw.forEach(item => {
+    const k = item.name.toLowerCase().trim();
+    if (!seen.has(k) && unique.length < 40) { seen.add(k); unique.push(item); }
+  });
+  const mods = new Array('Tempo Control', '1.5 Rep', 'Pause Hold', 'Strict Form', 'Power Drive');
+  let m = 0, i = 0;
   while (unique.length < 40 && unique.length > 0) {
-    const src = unique.at(baseIdx % unique.length);
-    const candidateName = src.name + ' (' + suffixes.at(sIdx % suffixes.length) + ')';
-    if (!seen.has(candidateName.toLowerCase())) {
-      seen.add(candidateName.toLowerCase());
-      unique.push(Object.assign({}, src, { name: candidateName }));
-    }
-    baseIdx++;
-    if (baseIdx % unique.length === 0) sIdx++;
+    const src = unique.at(i % unique.length);
+    const name = src.name + ' (' + mods.at(m % mods.length) + ')';
+    if (!seen.has(name.toLowerCase())) { seen.add(name.toLowerCase()); unique.push(Object.assign({}, src, { name })); }
+    i++; if (i % unique.length === 0) m++;
   }
   return unique.slice(0, 40);
 }
 
 function startSession() {
+  const main = buildUnique40(selectedCat).map(w => Object.assign({}, w, { phase: selectedCat.isWarmupCat ? 'WARM-UP' : 'MAIN WORKOUT', isMain: !selectedCat.isWarmupCat }));
+  playlist = (selectedCat.isWarmupCat || selectedCat.noAutoWarmup) ? main : WARMUPS.map(w => Object.assign({}, w, { phase: 'WARM-UP', isMain: false })).concat(main, COOLDOWNS.map(c => Object.assign({}, c, { phase: 'COOLDOWN', isMain: false })));
+  currentIdx = 0; goScreen(4); renderStep();
+}
+
+function getAnimMode(name) {
+  const n = name.toLowerCase();
+  if (n.includes('bench') || n.includes('floor press') || n.includes('skullcrusher') || n.includes('fly')) return 'bench';
+  if (n.includes('plank') || n.includes('push-up') || n.includes('push up') || n.includes('burpee') || n.includes('climber') || n.includes('crunch') || n.includes('sit-up') || n.includes('flutter') || n.includes('leg raise') || n.includes('dead bug') || n.includes('bridge')) return 'plank';
+  if (n.includes('curl')) return 'curl';
+  if (n.includes('lateral') || n.includes('circle') || n.includes('halo')) return 'latraise';
+  if (n.includes('front raise') || n.includes('swing')) return 'frontraise';
+  if (n.includes('pull-apart') || n.includes('face pull') || n.includes('row')) return 'pullapart';
+  if (n.includes('press') || n.includes('overhead') || n.includes('thruster') || n.includes('tricep')) return 'press';
+  return 'curl';
+}
+
+function renderStep() {
+  clearInterval(timerInterval); clearInterval(repInterval); cancelAnimationFrame(animFrameId);
+  const item = playlist.at(currentIdx);
+  if (!item) { goScreen(5); return; }
+  const totalMain = playlist.filter(x => x.isMain).length || playlist.length;
+  const mainNum = item.isMain ? playlist.slice(0, currentIdx + 1).filter(x => x.isMain).length : currentIdx + 1;
+  document.getElementById('phase-badge').textContent = item.isMain ? `Workout ${mainNum} / ${totalMain}` : `${item.phase} (${currentIdx + 1}/${playlist.length})`;
+  document.getElementById('ex-name').textContent = item.name;
+  const cue = item.cue || 'Maintain steady posture, control both directions, and focus on target muscle tension.';
+  document.getElementById('ex-cue').textContent = `"${cue}"`;
+  document.getElementById('weight-panel').style.display = (selectedCat.weighted && item.isMain) ? 'block' : 'none';
+  const stage = document.querySelector('.visual-stage');
+  if (stage && typeof buildAnatomicalCanvas === 'function') buildAnatomicalCanvas(stage, getAnimMode(item.name), item.muscles || new Array('m-chest'), selectedCat.equip || 'Bodyweight', item.name, item.isMain);
+  speakText(`${item.name}. ${cue}`);
+  let rep = 1, maxReps = item.isMain ? 12 : 10;
+  document.getElementById('target-reps').textContent = `Rep ${rep} / ${maxReps}`;
+  repInterval = setInterval(() => { rep++; if (rep <= maxReps) document.getElementById('target-reps').textContent = `Rep ${rep} / ${maxReps}`; }, 2200);
+  secondsLeft = item.isMain ? 35 : 25;
+  const upd = () => { document.getElementById('timer-text').textContent = `${String(Math.floor(Math.max(0, secondsLeft) / 60)).padStart(2, '0')}:${String(Math.max(0, secondsLeft) % 60).padStart(2, '0')}`; };
+  upd();
+  timerInterval = setInterval(() => { secondsLeft--; upd(); if (secondsLeft <= 0) nextStep(); }, 1000);
+}
+
+function prevStep() { if (currentIdx > 0) { currentIdx--; renderStep(); } else goScreen(3); }
+function nextStep() { if (currentIdx < playlist.length - 1) { currentIdx++; renderStep(); } else goScreen(5); }
+function adjustPlates(d) { plateTotalKg = Math.max(5, plateTotalKg + d); document.getElementById('total-plate-text').textContent = `${plateTotalKg} kg Total (${(plateTotalKg / 2).toFixed(1).replace(/\.0$/, '')} kg / side)`; }
+function logSetWeight() { totalLoggedKg += plateTotalKg * 12; speakText(`${plateTotalKg} kilograms logged.`); }
+
+init();
