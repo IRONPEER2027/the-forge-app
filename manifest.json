@@ -11,28 +11,34 @@
   "theme_color": "#00d4ff",
   "icons": [
     {
-      "src": "1000037127_512x512.jpg",
+      "src": "launchericon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "1000037127_512x512.jpg",
+      "src": "launchericon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "launchericon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "screenshots": [
     {
-      "src": "Screenshot_20261211_160602_Chrome.jpg",
+      "src": "Screenshot_20261211_231259_.png",
       "sizes": "1080x2340",
-      "type": "image/jpeg"
+      "type": "image/png"
     },
     {
-      "src": "Screenshot_20261211_160659_Chrome.jpg",
+      "src": "Screenshot_20261212_210533_.png",
       "sizes": "1080x2340",
-      "type": "image/jpeg"
+      "type": "image/png"
     }
   ]
 }
