@@ -1,16 +1,38 @@
 {
-  "name": "IRONPEER — Targeted Home Fitness",
-  "short_name": "IRONPEER",
-  "start_url": "/",
+  "id": "/the-forge-app/",
+  "name": "IRONPEER Targeted Home Fitness",
+  "short_name": "IronPeer",
+  "description": "500+ targeted home workouts with live glowing anatomical muscles, male and female voice coaching, 60-second rest countdowns, and a personalized calorie calculator.",
+  "start_url": "/the-forge-app/index.html",
+  "scope": "/the-forge-app/",
   "display": "standalone",
-  "background_color": "#050811",
-  "theme_color": "#050811",
+  "orientation": "portrait",
+  "background_color": "#060b14",
+  "theme_color": "#00d4ff",
   "icons": [
     {
       "src": "1000037127_512x512.jpg",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "1000037127_512x512.jpg",
       "sizes": "512x512",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "Screenshot_20261211_160602_Chrome.jpg",
+      "sizes": "1080x2340",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "Screenshot_20261211_160659_Chrome.jpg",
+      "sizes": "1080x2340",
+      "type": "image/jpeg"
     }
   ]
 }
