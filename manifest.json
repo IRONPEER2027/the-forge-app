@@ -1,28 +1,29 @@
 {
+  "id": "/",
   "name": "IRONPEER - Targeted Home Fitness",
   "short_name": "IRONPEER",
   "description": "Over 500 targeted home and gym workouts with live anatomical guidance.",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/index.html",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#050811",
   "theme_color": "#050811",
   "icons": [
     {
-      "src": "./launchericon-192x192.png",
+      "src": "/launchericon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./launchericon-512x512.png",
+      "src": "/launchericon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./launchericon-512x512.png",
+      "src": "/launchericon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -30,7 +31,7 @@
   ],
   "screenshots": [
     {
-      "src": "./Screenshot_20261212_210533_Gallery.png",
+      "src": "/Screenshot_20261212_210533_Gallery.png",
       "sizes": "1080x2340",
       "type": "image/png"
     }
